@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>2 too dolls</title>
-<meta name="app-version" content="1.0.16">
+<meta name="app-version" content="1.0.17">
 <meta name="theme-color" content="#ff4fa3">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -117,6 +117,7 @@ h1{font-size:22px}
 .tools{position:absolute;top:6px;right:6px;z-index:1;flex-direction:column;padding:0}
 .setbar{margin:4px 4px 0;font-size:12px}
 .left .go{flex:none;margin-top:6px;padding:9px;font-size:16px}
+.go.claim{background:var(--accent);color:#fff}
 .left{height:52%}
 .panel{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:3px 3px 24px}
 @media (min-width:760px),(orientation:landscape) and (min-width:560px){
@@ -3266,6 +3267,35 @@ T('ชมพู่','#ffc2dc',0,0,6,'เดทชิลล์ที่ชาย�
 T('ปลาวาฬ','#17121d',4,3,0,'ซ้อมว่ายน้ำที่สระ','วันนี้ซ้อมว่ายน้ำ ขอชุดคล่องตัว ไม่เกะกะ',['fresh','beach'],['glam','fantasy'],'#2f8fe0',['คล่องตัวเหมือนนักกีฬา!','ว่ายได้ ยังไม่คล่องเท่าไร','ใส่แบบนี้ว่ายไม่ไหว'],1)
 ].forEach(c=>{if(typeof THEMES!=='undefined'&&!THEMES.some(t=>t.name===c.name))THEMES.push(c)});
 try{if(typeof drawGrid==='function')drawGrid()}catch(e){}
+})();
+</script>
+<script>
+/* ===== ปุ่มส่งชุด → เปลี่ยนเป็นปุ่มรับเหรียญหลังส่ง ===== */
+(()=>{
+if(window.__goClaim||typeof window.judge!=='function')return;window.__goClaim=true;
+const q=s=>document.querySelector(s),LABEL='ส่งชุดให้ลูกค้า';
+const reset=()=>{const g=q('#go');if(!g)return;g.textContent=LABEL;g.classList.remove('claim')};
+const _j=window.judge;
+window.judge=function(){
+ const was=done,r=_j.apply(this,arguments);
+ try{
+  const g=q('#go'),nb=q('#next');
+  if(!was&&done&&g&&nb){
+   const m=nb.textContent.match(/\+\s*\d+/);
+   g.textContent='รับเหรียญ '+(m?m[0].replace(/\s/g,''):'');
+   g.disabled=false;g.classList.add('claim');
+   nb.style.display='none';
+   const on=nb.onclick;
+   nb.onclick=function(e){window.__claimAt=Date.now();reset();return on&&on.call(this,e)};
+  }
+ }catch(e){console.warn('ปุ่มรับเหรียญ:',e)}
+ return r;
+};
+const g=q('#go');
+if(g)g.onclick=()=>{
+ if(!done){if(Date.now()-(window.__claimAt||0)<700)return;window.judge();return}
+ const nb=q('#next');if(nb)nb.click();
+};
 })();
 </script>
 <script>

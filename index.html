@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>2 too dolls</title>
-<meta name="app-version" content="1.0.17">
+<meta name="app-version" content="1.0.18">
 <meta name="theme-color" content="#ff4fa3">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2930,7 +2930,7 @@ function openStylist(){
  drawStylist();if(d.showModal)d.showModal();else d.setAttribute('open','');
 }
 function drawStylist(){
- const d=Q('#sty'),t=THEMES[ti],avoid=t.avoid||[],tags=Object.keys(TAG);
+ const d=Q('#sty'),t=THEMES[ti],avoid=t.avoid||[],tags=Object.keys(TAG).filter(k=>k!=='bikini');
  if(stB===stA)stB=null;
  const prev=stB?`มิกซ์ ${TAG[stA]} × ${TAG[stB]} = <b>${mixName(stA,stB)}</b>`:`สไตล์ <b>${TAG[stA]}</b> ล้วน`;
  const chip=(g,k,label,on,extra='')=>`<button class="pc" data-g="${g}" data-k="${k}" aria-pressed="${on}" ${extra}>${label}</button>`;
@@ -2944,8 +2944,7 @@ function drawStylist(){
  <div class="acts"><button class="main" id="styGo" ${done||!stK.size?'disabled':''}>จัดชุดให้เลย</button>
  <button id="styMix" ${done||!stK.size?'disabled':''}>สุ่มมิกซ์ 2 สไตล์</button>
  <button id="styCol" ${done||!stK.size?'disabled':''}>ย้อมสีเฉพาะส่วนที่ติ๊ก (ไม่เปลี่ยนชิ้น)</button>
- <button id="styWant" ${done?'disabled':''}>ตามโจทย์ลูกค้า</button>
-  <button id="styBeach" ${done?'disabled':''}>จัดชุดบิกินี่ริมทะเล</button></div>
+ <button id="styWant" ${done?'disabled':''}>ตามโจทย์ลูกค้า</button></div>
  ${done?'<p class="sub" style="margin-top:8px">กดรับโจทย์ใหม่ก่อนนะ แล้วค่อยให้สไตลิสต์ช่วย</p>':''}`;
  d.querySelectorAll('.pc').forEach(b=>b.onclick=()=>{
   const g=b.dataset.g,k=b.dataset.k;
@@ -2957,8 +2956,7 @@ function drawStylist(){
  Q('#styMix').onclick=()=>{if(done||!stK.size)return;const pool=tags.filter(k=>!avoid.includes(k)),a=rnd(pool),b=rnd(pool.filter(k=>k!==a));
   stA=a;stB=b;const p=styleOutfit(a,b,stP,stK);apply(`สุ่มมิกซ์ ${mixName(a,b)} โทน${p.n}`)};
  Q('#styCol').onclick=()=>{if(done||!stK.size)return;if(!wornList().some(w=>stK.has(w.k))){say('ส่วนที่ติ๊กยังไม่ได้ใส่อะไร');return}const p=recolorWorn(stP,stK);apply(`ย้อมชุดเป็นโทน${p.n} แล้ว`)};
- Q('#styBeach').onclick=()=>{if(done)return;stA='bikini';stB='beach';const p=styleOutfit('bikini','beach',stP,new Set([...stK,'dress','shoes','acc','eyew','bag']));apply(`จัดชุดบิกินี่ริมทะเล โทน${p.n} ให้แล้ว`)};
- Q('#styWant').onclick=()=>{stA=(t.want&&t.want[0])||'cute';stB=(t.want&&t.want[1])||null;drawStylist()};
+ Q('#styWant').onclick=()=>{{const w=(t.want||[]).filter(x=>x!=='bikini');stA=w[0]||'cute';stB=w[1]||null}drawStylist()};
 }
 
 /* ---------- ตัวกรองสไตล์ในรายการเลือกชิ้น ---------- */
@@ -3296,6 +3294,26 @@ if(g)g.onclick=()=>{
  if(!done){if(Date.now()-(window.__claimAt||0)<700)return;window.judge();return}
  const nb=q('#next');if(nb)nb.click();
 };
+})();
+</script>
+<script>
+/* ===== ลุคสำเร็จรูป: บิกินี่ (ย้ายมาจากสไตลิสต์) ===== */
+(()=>{
+if(window.__bikiniLooks||typeof PRESETS==='undefined'||!Array.isArray(PRESETS))return;window.__bikiniLooks=true;
+const NEW=[
+ {n:'บิกินี่ริมทะเล',w:{hair:['ผมหางม้า',0],dress:['บิกินี่สามเหลี่ยมผูกข้าง',0],acc:'หมวกฟางผูกริบบิ้น',eyew:['แว่นกันแดดหัวใจ',0],neck:'สร้อยเปลือกหอย',shoes:['รองเท้าแตะหนีบ',0],bag:['กระเป๋าห่วงไม้ไผ่',0]}},
+ {n:'บิกินี่ชมพูหวาน',w:{hair:['ผมทวินเทล',0],dress:['บิกินี่ระบายสายไหล่',0],acc:'ผ้าคลุมผมลูกไม้ติดดอกไม้',outer:'ผ้าคลุมสะโพกผูกข้าง',shoes:'รองเท้าส้นเตี้ยโบว์'}},
+ {n:'บิกินี่เชอร์รี่',w:{hair:['ผมมวยสูง',0],dress:['บิกินี่ลายเชอร์รี่ผูกหน้า',0],eyew:['แว่นกันแดดทรงรีเล็ก',0],shoes:['รองเท้าแตะสวม',0]}},
+ {n:'บิกินี่ฮาวาย',w:{hair:['ผมยาวลอน',0],dress:['บิกินี่เกาะอกลายดอกชบาทรอปิคัล',0],acc:'ดอกชบาฮาวายทัดหู',neck:'สร้อยเปลือกหอย',shoes:['รองเท้าแตะหนีบ',1]}},
+ {n:'บิกินี่เมอร์เมด',w:{hair:['ผมลอนยาวไล่สี',0],dress:['บิกินี่เมอร์เมดเกล็ดปลา',0],ear:'ต่างหูเปลือกหอย',neck:'สร้อยเปลือกหอย',outer:'เสื้อคลุมชายหาดซีทรู'}},
+ {n:'บิกินี่หรูริมสระ',w:{hair:['ผมยาวตรง',0],dress:['บิกินี่บันโดผูกปม',1],acc:'หมวกปีกกว้าง',eyew:['แว่นกันแดดโอเวอร์ไซซ์',0],outer:'เสื้อคลุมชายหาดซีทรู',shoes:['แตะรัดส้นกลาดิเอเตอร์',0],bag:['กระเป๋าห่วงไม้ไผ่',0]}},
+ {n:'บิกินี่กิงแฮมวินเทจ',w:{hair:['ลอนวินเทจฟูนุ่ม',0],dress:['บิกินี่กิงแฮมโบว์ฟ้า',0],eyew:['กันแดดวงรีวินเทจ',0],shoes:['รองเท้าแตะสวม',1]}},
+ {n:'บิกินี่โครเชต์โบโฮ',w:{hair:['ผมเปียข้างเดียว',0],dress:['บิกินี่ถักโครเชต์พู่ห้อย',0],acc:'หมวกปีกกว้างผูกริบบิ้น',neck:'สร้อยเปลือกหอย',shoes:['รองเท้าแตะหนีบ',0]}},
+ {n:'บิกินี่หัวใจ',w:{hair:['ผมหางม้าคู่ต่ำ',0],dress:['บิกินี่เกาะอกหัวใจเว้า',0],eyew:['แว่นกันแดดหัวใจ',0],shoes:'รองเท้าส้นเตี้ยโบว์'}},
+ {n:'ทูพีซสปอร์ตเล่นน้ำ',w:{hair:['หางม้าสูงเรียบตึง',0],dress:['ชุดว่ายน้ำสปอร์ตทูพีซ',0],eyew:['แว่นกันแดดสปอร์ต',0],shoes:['รองเท้าแตะสวม',0]}}
+];
+NEW.forEach(p=>{if(!PRESETS.some(x=>x.n===p.n))PRESETS.push(p)});
+try{const s=document.querySelector('#looks');if(s)NEW.forEach(p=>{const i=PRESETS.findIndex(x=>x.n===p.n);if(i>=0&&![...s.options].some(o=>o.text===p.n))s.add(new Option(p.n,i))})}catch(e){}
 })();
 </script>
 <script>

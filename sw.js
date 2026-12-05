@@ -1,6 +1,6 @@
 /* 2 too dolls — service worker
    ทุกครั้งที่อัปเดตเกม ให้เปลี่ยนเลข VERSION ด้านล่าง (เช่น 1.0.1) เพื่อให้เครื่องที่ติดตั้งแล้วรู้ว่ามีของใหม่ */
-const VERSION = '1.0.17';
+const VERSION = '1.0.18';
 const CACHE = '2toodolls-' + VERSION;
 const FONTS = '2toodolls-fonts';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];

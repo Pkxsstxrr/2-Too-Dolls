@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>2 too dolls</title>
-<meta name="app-version" content="1.0.10">
+<meta name="app-version" content="1.0.15">
 <meta name="theme-color" content="#ff4fa3">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -953,19 +953,26 @@ function shade(p){
 }
 /* ปัดมุมแหลมให้มน: เฉลี่ยจุดข้างเคียง (ROUND ยิ่งมากยิ่งมน, 0 = ปิด) */
 const ROUND=3;
-const soft=(p,z)=>{
- if(!ROUND||p.length<5)return p;
+const SHARPT=['cool','street','sport','school'];
+/* ความมนต่อชิ้น: it.rd (0=คมเหมือนเดิม ... 3=มนมาก) ถ้าไม่ระบุจะดูจากสไตล์: เท่/สตรีท/สปอร์ต/นักเรียน=คม, คิวต์=มน, นอกนั้นมนเบา
+   ระบุเฉพาะจุดได้ด้วย data-r="0-3" ที่ path นั้น */
+const rdOf=it=>{if(!it)return CLOTH;if(it.rd!==undefined)return it.rd;const t=it.t||[];return t.some(x=>SHARPT.includes(x))?0:t.includes('cute')?2:CLOTH};
+const tagR=(x,r)=>x.replace(/<(path|rect|circle|ellipse)\b(?![^>]*data-r)/g,`<$1 data-r="${r}"`);
+let CLOTH=1; /* ความมนของเสื้อผ้า/ผม (ผิวใช้ ROUND) */
+const soft=(p,z,R)=>{
+ R=R===undefined?ROUND:R;
+ if(!R||p.length<5)return p;
  let q=p;if(z&&Math.hypot(q[0][0]-q[q.length-1][0],q[0][1]-q[q.length-1][1])<.01)q=q.slice(0,-1);
  const n=q.length;if(n<5)return p;
  return q.map((_,i)=>{
-  const k=z?ROUND:Math.min(ROUND,i,n-1-i);if(!k)return q[i];
+  const k=z?R:Math.min(R,i,n-1-i);if(!k)return q[i];
   let x=0,y=0;for(let j=-k;j<=k;j++){const r=q[z?(i+j+n)%n:i+j];x+=r[0];y+=r[1]}
   return[x/(2*k+1),y/(2*k+1)]})};
-function warp(s,f,wk,cel=true){
+function warp(s,f,wk,cel=true,rd){
  return s.replace(/<(path|rect|circle|ellipse)\b([^>]*?)\/>/g,(_,tag,attr)=>{
   const a={};for(const m of attr.matchAll(/([\w-]+)="([^"]*)"/g))a[m[1]]=m[2];
-  const subs=points(tag,a).map(o=>({z:o.z,p:soft(o.p.map(q=>f(q[0],q[1])),o.z)}));
-  const keep=Object.entries(a).filter(([k])=>!['d','x','y','width','height','rx','ry','cx','cy','r','transform'].includes(k))
+  const subs=points(tag,a).map(o=>({z:o.z,p:soft(o.p.map(q=>f(q[0],q[1])),o.z,a['data-r']!==undefined?+a['data-r']:rd)}));
+  const keep=Object.entries(a).filter(([k])=>!['d','x','y','width','height','rx','ry','cx','cy','r','transform','data-r'].includes(k))
    .map(([k,v])=>`${k}="${k==='stroke-width'?+(v*wk).toFixed(2):v}"`).join(' ');
   let res=`<path d="${subs.map(o=>toD(o.p,o.z)).join('')}" ${keep}/>`;
   if(cel&&a.fill&&a.fill!=='none'&&!a['fill-opacity']&&a.stroke!=='none')res+=subs.map(o=>shade(o.p)).join('');
@@ -978,7 +985,7 @@ const HT='translate(100 124) scale(.84) translate(-100 -131)';
 function figure(s,L,m='n',c=col,full=true,own=''){
  const keep=own&&!(s.hair>=0); // ยังไม่เลือกทรงผม = ใช้ผมเดิมของลูกค้า
  const [sk,sd]=SKINS[L.skin];
- const g=(k,f)=>{if(!(s[k]>=0))return'';const it=ITEMS[k][s[k]];return paint(it[f]||'',it,c[k]||0)};
+ const g=(k,f)=>{if(!(s[k]>=0))return'';const it=ITEMS[k][s[k]];return tagR(paint(it[f]||'',it,c[k]||0),rdOf(it))};
  const sx=full?BODY[L.body][1]:1,sy=full?TALL[L.height][1]:1,f=bodyMap(sx,sy);
  const bare=(s.top>=0&&ITEMS.top[s.top].bare)||(s.dress>=0&&ITEMS.dress[s.dress].bare);
  const low=s.bottom>=0&&ITEMS.bottom[s.bottom].low;
@@ -991,17 +998,17 @@ function figure(s,L,m='n',c=col,full=true,own=''){
  /* ผิวทั้งตัววาดเป็นก้อนเดียว: เส้นขอบก่อน แล้วลงสีทับ ข้อต่อจะเชื่อมกันไม่มีรอยตัด */
  const skin=limb(arm,10.6,OL)+ol(LEG)+ol(FOOT)+ol(TORSO)+limb(arm,7.8,sk)+fl(LEG,1)+fl(FOOT)+fl(TORSO,1)+tint(91,211,2.8,3.2)+tint(109,211,2.8,3.2)+tint(71,160,2.4,2.4)+tint(137,160,2.4,2.4);
  const body=
-  skin+
+  ''+
   `<path d="M95 119 H105 V128 Q100 128.5 95 124Z" fill="${sd}" stroke="none"/>`+
   (bare?'':'<path d="M79 143 Q90 139 100 146 Q110 139 121 143 L121 157 Q100 163 79 157Z" fill="#f4d7ea"/>')+
   `<path d="${low?'M75 189 H125 L122 192 Q110 193 100 201 Q90 193 78 192Z':'M73 178 H127 L127 187 Q112 192 100 197 Q88 192 73 187Z'}" fill="#f4d7ea"/>`+
   g('legs','d')+g('shoes','d')+g('bottom','d')+g('dress','d')+g('top','d')+g('outer','d')+g('neck','d')+g('bag','d')+(s.bag>=0?'':g('dress','f2'))+
   HND.map(h=>h+' fill="none" stroke="'+OL+'" stroke-width="3.7"/>').join('')+HND.map(h=>h+` fill="${sk}" stroke="none"/>`).join('')+`<circle cx="66.5" cy="181.5" r="3.4" fill="${sk}" stroke="none"/><circle cx="123" cy="172.5" r="3.4" fill="${sk}" stroke="none"/>`+g('hand','d')+g('dress','f');
- const head=x=>GLOSS?warp(x,(a,b)=>[a,b],1):x;
+ const head=x=>GLOSS?warp(x,(a,b)=>[a,b],1,true,CLOTH):x;
  const back=keep?SLEEK(own):g('hair','b');
  return `<ellipse cx="100" cy="${f(100,248)[1].toFixed(1)}" rx="${(30*sx).toFixed(1)}" ry="4" fill="#0002"/>`+
-  G(warp(back,hairMap,.8),GLOSS?1:1.5)+
-  G(warp(body,f,.75),GLOSS?.9:1.4)+
+  G(warp(back,hairMap,.8,true,CLOTH),GLOSS?1:1.5)+
+  G(warp(skin,f,.75,true,ROUND)+warp(body,f,.75,true,CLOTH),GLOSS?.9:1.4)+
   `<g transform="${HT}">`+G(headSvg(L,m)+head(keep?SLEEKF(own):g('hair','d'))+(GLOSS&&(keep||s.hair>=0)?'<path d="M62 52 Q100 30 138 52" stroke="#fff" stroke-opacity=".28" stroke-width="9" fill="none"/>':'')+head(g('eyew','d')+g('ear','d')+g('acc','d'))+extra(m),GLOSS?1.4:2)+'</g>';
 }
 const avatar=t=>{const L=customerLook(t);return `<svg viewBox="26 6 148 148" role="img" aria-label="${t.name}">${G(SLEEK(t.hair)+headSvg(L,'n')+SLEEKF(t.hair))}</svg>`};
@@ -2812,7 +2819,7 @@ THEMES.push(
 );
 
 /* ---------- ชื่อมิกซ์สไตล์ ---------- */
-const MIXN={'cool+cute':'หวานเท่','glam+minimal':'หรูมินิมอล','fresh+retro':'วินเทจสดใส','cute+retro':'สาววินเทจ','cool+glam':'เท่หรู แบดเกิร์ล','cute+school':'สาวเรียนน่ารัก','cool+fantasy':'แฟนตาซีสายดาร์ก','cute+fantasy':'เจ้าหญิงแฟนตาซี','cute+trad':'ไทยหวาน','glam+trad':'ไทยหรู','cool+minimal':'มินิมอลเท่','cute+fresh':'สดใสน่ารัก','fresh+minimal':'สดใสมินิมอล','glam+retro':'หรูวินเทจ','fantasy+school':'โรงเรียนเวทมนตร์','retro+school':'สาวเรียนวินเทจ','minimal+school':'นักเรียนมินิมอล','fresh+school':'สาวเรียนสดใส','cool+retro':'วินเทจเท่','cool+school':'สาวเรียนเท่','cool+trad':'ไทยเท่','retro+trad':'ไทยย้อนยุค','fantasy+glam':'แฟนตาซีหรู','fantasy+minimal':'แฟนตาซีมินิมอล','fantasy+fresh':'แฟนตาซีสดใส','fantasy+retro':'แฟนตาซีวินเทจ','fantasy+trad':'ตำนานไทย','fresh+glam':'หรูสดใส','fresh+trad':'ไทยสดใส','glam+school':'สาวเรียนหรู','minimal+trad':'ไทยมินิมอล','cute+glam':'หรูน่ารัก','cute+minimal':'มินิมอลน่ารัก','minimal+retro':'วินเทจมินิมอล','cool+fresh':'สดใสเท่'};
+const MIXN={'beach+bikini':'บิกินี่ริมทะเล','bikini+cute':'บิกินี่น่ารัก','bikini+glam':'บิกินี่หรู','bikini+fresh':'บิกินี่สดใส','beach+cute':'ทะเลหวาน','beach+fresh':'ทะเลสดใส','beach+boho':'โบฮีริมหาด','boho+fantasy':'โบโฮแฟนตาซี','boho+retro':'โบโฮวินเทจ','cute+romantic':'โรแมนติกหวาน','glam+romantic':'โรแมนติกหรู','beach+romantic':'โรแมนติกริมหาด','beach+retro':'วินเทจริมหาด','cool+cute':'หวานเท่','glam+minimal':'หรูมินิมอล','fresh+retro':'วินเทจสดใส','cute+retro':'สาววินเทจ','cool+glam':'เท่หรู แบดเกิร์ล','cute+school':'สาวเรียนน่ารัก','cool+fantasy':'แฟนตาซีสายดาร์ก','cute+fantasy':'เจ้าหญิงแฟนตาซี','cute+trad':'ไทยหวาน','glam+trad':'ไทยหรู','cool+minimal':'มินิมอลเท่','cute+fresh':'สดใสน่ารัก','fresh+minimal':'สดใสมินิมอล','glam+retro':'หรูวินเทจ','fantasy+school':'โรงเรียนเวทมนตร์','retro+school':'สาวเรียนวินเทจ','minimal+school':'นักเรียนมินิมอล','fresh+school':'สาวเรียนสดใส','cool+retro':'วินเทจเท่','cool+school':'สาวเรียนเท่','cool+trad':'ไทยเท่','retro+trad':'ไทยย้อนยุค','fantasy+glam':'แฟนตาซีหรู','fantasy+minimal':'แฟนตาซีมินิมอล','fantasy+fresh':'แฟนตาซีสดใส','fantasy+retro':'แฟนตาซีวินเทจ','fantasy+trad':'ตำนานไทย','fresh+glam':'หรูสดใส','fresh+trad':'ไทยสดใส','glam+school':'สาวเรียนหรู','minimal+trad':'ไทยมินิมอล','cute+glam':'หรูน่ารัก','cute+minimal':'มินิมอลน่ารัก','minimal+retro':'วินเทจมินิมอล','cool+fresh':'สดใสเท่'};
 const mixName=(a,b)=>MIXN[[a,b].sort().join('+')]||`${TAG[a]} × ${TAG[b]}`;
 
 /* ---------- วิเคราะห์ชุดที่ใส่อยู่ ---------- */
@@ -2889,21 +2896,24 @@ const EXT=['outer','legs','ear','eyew','neck','bag','hand'];
 function styleOutfit(A,B,pi,pick){
  pick=pick||new Set(SLOTS.map(x=>x[0]));
  const avoid=THEMES[ti].avoid||[],tg=[A,B].filter(Boolean);
+ const swim=tg.some(t=>t==='bikini'||t==='beach');
+ const tt=(k,t)=>t==='bikini'&&!ITEMS[k].some(i=>i.t.includes('bikini'))?'beach':t;
  const all=k=>ITEMS[k].map((_,i)=>i);
  const okI=(k,i)=>!ITEMS[k][i].t.some(x=>avoid.includes(x));
  const cand=(k,t,other)=>{let L=all(k).filter(i=>okI(k,i)&&(!t||ITEMS[k][i].t.includes(t)));
   const pure=other?L.filter(i=>!ITEMS[k][i].t.includes(other)):L;return pure.length?pure:L};
- const choose=(k,t)=>{const other=tg.length>1?tg.find(x=>x!==t):null;
+ const choose=(k,t)=>{t=tt(k,t);const other=tg.length>1?tg.find(x=>x!==t):null;
   let L=cand(k,t,other);if(!L.length&&other)L=cand(k,other,t);if(!L.length)L=all(k).filter(i=>okI(k,i));if(!L.length)L=all(k);return rnd(L)};
  const tb=pick.has('top')||pick.has('bottom');
- const useDress=pick.has('dress')&&tg.some(t=>cand('dress',t).length)&&(!tb||Math.random()<.35);
+ const useDress=pick.has('dress')&&tg.some(t=>cand('dress',t).length)&&(!tb||swim||Math.random()<.35);
  const core=(useDress?['bag','dress','shoes','acc']:['bag','top','bottom','shoes','acc']).filter(k=>pick.has(k));
  const start=Math.floor(Math.random()*tg.length),tagOf={},touched=new Set();
  shuf(core).forEach((k,i)=>tagOf[k]=tg[(i+start)%tg.length]);
  const clear=k=>{sel[k]=-1;col[k]=0};
  if(useDress){clear('top');clear('bottom')}else if(tb)clear('dress');
- core.forEach(k=>{sel[k]=choose(k,tagOf[k]);col[k]=0;touched.add(k)});
- EXT.forEach(k=>{if(pick.has(k)){sel[k]=choose(k,rnd(tg));col[k]=0;touched.add(k)}});
+ const noBeach=k=>swim&&k!=='dress'&&!ITEMS[k].some((it,i)=>okI(k,i)&&it.t.includes('beach'));
+ core.forEach(k=>{if(noBeach(k)){clear(k);touched.add(k);return}sel[k]=choose(k,tagOf[k]);col[k]=0;touched.add(k)});
+ EXT.forEach(k=>{if(swim&&(k==='legs'||k==='hand'||noBeach(k))){clear(k);return}if(pick.has(k)){sel[k]=choose(k,rnd(tg));col[k]=0;touched.add(k)}});
  return paintBest(pi,touched);
 }
 const recolorWorn=(pi,pick)=>paintBest(pi,pick);
@@ -2931,7 +2941,8 @@ function drawStylist(){
  <div class="acts"><button class="main" id="styGo" ${done||!stK.size?'disabled':''}>จัดชุดให้เลย</button>
  <button id="styMix" ${done||!stK.size?'disabled':''}>สุ่มมิกซ์ 2 สไตล์</button>
  <button id="styCol" ${done||!stK.size?'disabled':''}>ย้อมสีเฉพาะส่วนที่ติ๊ก (ไม่เปลี่ยนชิ้น)</button>
- <button id="styWant" ${done?'disabled':''}>ตามโจทย์ลูกค้า</button></div>
+ <button id="styWant" ${done?'disabled':''}>ตามโจทย์ลูกค้า</button>
+  <button id="styBeach" ${done?'disabled':''}>จัดชุดบิกินี่ริมทะเล</button></div>
  ${done?'<p class="sub" style="margin-top:8px">กดรับโจทย์ใหม่ก่อนนะ แล้วค่อยให้สไตลิสต์ช่วย</p>':''}`;
  d.querySelectorAll('.pc').forEach(b=>b.onclick=()=>{
   const g=b.dataset.g,k=b.dataset.k;
@@ -2943,6 +2954,7 @@ function drawStylist(){
  Q('#styMix').onclick=()=>{if(done||!stK.size)return;const pool=tags.filter(k=>!avoid.includes(k)),a=rnd(pool),b=rnd(pool.filter(k=>k!==a));
   stA=a;stB=b;const p=styleOutfit(a,b,stP,stK);apply(`สุ่มมิกซ์ ${mixName(a,b)} โทน${p.n}`)};
  Q('#styCol').onclick=()=>{if(done||!stK.size)return;if(!wornList().some(w=>stK.has(w.k))){say('ส่วนที่ติ๊กยังไม่ได้ใส่อะไร');return}const p=recolorWorn(stP,stK);apply(`ย้อมชุดเป็นโทน${p.n} แล้ว`)};
+ Q('#styBeach').onclick=()=>{if(done)return;stA='bikini';stB='beach';const p=styleOutfit('bikini','beach',stP,new Set([...stK,'dress','shoes','acc','eyew','bag']));apply(`จัดชุดบิกินี่ริมทะเล โทน${p.n} ให้แล้ว`)};
  Q('#styWant').onclick=()=>{stA=(t.want&&t.want[0])||'cute';stB=(t.want&&t.want[1])||null;drawStylist()};
 }
 
@@ -3152,9 +3164,9 @@ D('บิกินี่จุดระบายสองชั้น','a cream 
 D('ชุดไหมพรมลายทางเปิดไหล่+บ็อกเซอร์ดอกไม้','a sheer striped off-shoulder knit sweater with a yellow neckline over turquoise boyshorts with a flower','cute fresh',[['ฟ้าครีม','#a9dcee','#fff6e0','#ffe14a','#4fc3d9'],['ชมพูครีม','#f9c6d8','#fff6e0','#ffe14a','#ff9ac2'],['เขียวมินต์','#bfe6cf','#fff6e0','#ffe14a','#59c9a5'],['ม่วงครีม','#d9c8f2','#fff6e0','#ffd24f','#9b8be0']],
  (a,b,c,d)=>P('M76 178 H124 L127 200 Q114 203 101 201 Q86 203 73 200Z',d)+S('M100 178 V190',a,1)+C(113,190,4,'#fff')+C(117,186,2.5,c)+B('M52 188 L70 196 L67 205 L49 197Z',a,'fill-opacity=".9"')+P('M72 137 Q100 150 128 137 L146 190 L130 196 L124 168 L122 180 H78 L76 168 L70 196 L54 190Z',a,'fill-opacity=".8"')+S('M66 156 H134 M62 168 H138 M60 180 H140 M74 146 H126',b,2,'stroke-opacity=".75"')+S('M72 137 Q100 150 128 137',c,3.2));
 D('ชุดนางฟ้าดอกลิลลี่','a cream bandeau with a flower and tassel plus a ruffled lace skirt with pink lilies','fantasy cute',[['ชมพูครีม','#f6ead8','#f08fb7','#f9c6d8'],['ม่วงลาเวนเดอร์','#efe6fa','#b78ae8','#d9c8f2'],['ฟ้าครีม','#f1f6fb','#7fb6e6','#cfe2f5'],['ส้มพีช','#fbeadb','#ff9a6b','#ffd0b0']],
- (a,b,c)=>P('M78 146 Q100 141 122 146 L121 163 Q100 167 79 163Z',a)+S('M80 152 Q100 148 120 152',b,.8,'stroke-opacity=".6"')+P('M96 158 L104 158 L106 186 L94 186Z',a,'fill-opacity=".9"')+S('M98 160 V185 M102 160 V185',b,.7,'stroke-opacity=".5"')+P('M74 176 H126 L136 206 L128 218 L118 200 L104 210 L92 198 L78 218 L66 206Z',a)+P('M80 178 H120 L118 196 Q100 202 82 196Z',c)+S('M76 177 Q100 185 124 177','#e3b64a',1.2)+DT([[88,189],[111,187],[100,194]],2,b,'stroke="none"')+FL(100,154,6,b,'#ffd24f')+FL(80,183,5,b,'#ffd24f'));
+ (a,b,c)=>P('M78 146 Q100 141 122 146 L121 163 Q100 167 79 163Z',a)+S('M80 152 Q100 148 120 152',b,.8,'stroke-opacity=".6"')+P('M96 158 L104 158 L106 186 L94 186Z',a,'fill-opacity=".9"')+S('M98 160 V185 M102 160 V185',b,.7,'stroke-opacity=".5"')+P('M74 176 H126 L136 206 L128 218 L118 200 L104 210 L92 198 L78 218 L66 206Z',a,'data-r="0"')+P('M80 178 H120 L118 196 Q100 202 82 196Z',c)+S('M76 177 Q100 185 124 177','#e3b64a',1.2)+DT([[88,189],[111,187],[100,194]],2,b,'stroke="none"')+FL(100,154,6,b,'#ffd24f')+FL(80,183,5,b,'#ffd24f'));
 D('ชุดโบฮีเมียนสุดเกาะผ้าถัก+กระโปรงอสมมาตร','a beaded crochet tube top with tassels and a layered asymmetric boho skirt','fantasy retro cool',[['ครีมมอคค่า','#f3ead6','#8a6a50','#b79a8e','#d8c4a8'],['ขาวเซจ','#f7f4ea','#6f8a66','#a9b99a','#d6dfc7'],['ครีมชมพู','#f9ecec','#a05a6a','#d9a6b0','#efd3d6'],['ครีมกรม','#f1eee6','#2f3f6b','#7f8fb0','#c7d0e0']],
- (a,b,c,d)=>P('M74 172 H126 L132 212 L124 236 L116 214 L106 232 L98 212 L84 238 L78 214 L68 224Z',c)+P('M76 174 H124 L116 200 L100 222 L86 206Z',d)+S('M76 174 Q100 182 124 174',b,1.2)+DT([[96,178],[103,181]],1.6,b,'stroke="none"')+P('M79 146 L121 146 L120 168 L100 175 L80 168Z',a)+S('M80 152 H120 M80 158 H120 M82 164 H118',b,.8,'stroke-opacity=".5"')+DT([[84,167],[92,171],[100,174],[108,171],[116,167]],1.6,b,'stroke="none"')+SB('M88 146 L96 132',b,1)+S('M96 132 Q100 140 104 132',b,1));
+ (a,b,c,d)=>P('M74 172 H126 L132 212 L124 236 L116 214 L106 232 L98 212 L84 238 L78 214 L68 224Z',c)+P('M76 174 H124 L116 200 L100 222 L86 206Z',d)+S('M76 174 Q100 182 124 174',b,1.2)+DT([[96,178],[103,181]],1.6,b,'stroke="none"')+P('M79 146 L121 146 L120 168 L100 175 L80 168Z',a,'data-r="3"')+S('M80 152 H120 M80 158 H120 M82 164 H118',b,.8,'stroke-opacity=".5"')+DT([[84,167],[92,171],[100,174],[108,171],[116,167]],1.6,b,'stroke="none"')+SB('M88 146 L96 132',b,1)+S('M96 132 Q100 140 104 132',b,1));
 
 put('outer','ผ้าคลุมสะโพกผูกข้าง','a light sarong wrap tied at the hip','cute minimal fresh',[['ฟ้าอ่อน','#cfe2f5'],['ชมพู','#ffc2dc'],['ขาว','#fdfdfd'],['เขียวมินต์','#c9ecd6']],
  a=>P('M72 176 H128 L132 206 Q122 212 112 204 L100 214 L92 202 Q80 212 68 206Z',a,'fill-opacity=".85"')+S('M80 184 L78 204 M96 184 L94 202 M112 184 L114 204',O,.8,'stroke-opacity=".25"')+P('M118 178 L130 190 L122 200Z M118 178 L108 192 L122 200Z',a)+C(120,185,3,a));
@@ -3163,6 +3175,95 @@ put('acc','ผ้าคลุมผมลูกไม้ติดดอกไม
 put('shoes','รองเท้าส้นเตี้ยโบว์','white kitten-heel mule sandals with a bow','cute glam retro',[['ขาว','#fdfdfd','#ff9ac2'],['ครีม','#f3e6cf','#c19a6b'],['ดำ','#2b2233','#e3e6ee'],['ชมพู','#ffc2dc','#fdfdfd']],
  (a,b)=>B('M82 244 H98 V247 H82Z',a)+B('M95 247 H98 V251 H95Z',a)+SB('M84 244 Q90 238 97 244',a,2.5)+B('M88 241 L92 239 L92 243Z',b));
 SAFE(()=>{if(typeof drawGrid==='function')drawGrid()});
+})();
+</script>
+<script>
+/* ===== แพ็กเสริม 10: บิกินี่/ชุดว่ายน้ำเพิ่มแบบ ===== */
+(()=>{
+if(window.__dressPack10||typeof ITEMS==='undefined')return;window.__dressPack10=true;
+const SAFE=f=>{try{f()}catch(e){console.warn('แพ็ก 10:',e)}};
+const P=(d,c,a='')=>`<path d="${d}" fill="${c}" ${a}/>`,S=(d,c,w=2,a='')=>`<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none" ${a}/>`;
+const C=(x,y,r,c,a='')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" ${a}/>`;
+const flip=d=>{let c='',i=0;return d.replace(/[A-Za-z]|-?\d*\.?\d+/g,m=>{if(/[A-Za-z]/.test(m)){c=m;i=0;return m}const v=+m,o=c==='H'||(c!=='V'&&i%2===0)?200-v:v;i++;return String(+o.toFixed(2))})};
+const B=(d,c,a)=>P(d,c,a)+P(flip(d),c,a),SB=(d,c,w,a)=>S(d+' '+flip(d),c,w,a),DT=(p,r,c,a='stroke-width="1"')=>p.map(([x,y])=>C(x,y,r,c,a)).join('');
+const bow=(x,y,c,s=1)=>P(`M${x} ${y} L${x-10*s} ${y-7*s} L${x-10*s} ${y+7*s}Z M${x} ${y} L${x+10*s} ${y-7*s} L${x+10*s} ${y+7*s}Z`,c)+C(x,y,3*s,c);
+const TRI='M79 146 Q90 142 99 150 L96 166 Q86 170 80 160Z';
+const D=(n,en,t,v,fd)=>{const L=ITEMS.dress;if(!L||L.some(i=>i.n===n))return;SAFE(()=>L.push({n,en,t:t.split(' '),v,d:fd(...v[0].slice(1)),bare:1,_p4:1,_p5:1}))};
+
+D('บิกินี่สามเหลี่ยมผูกข้าง','a solid triangle bikini with string ties at the neck and hips','cute fresh',[['ชมพู','#ff8fbf','#fdfdfd'],['ฟ้า','#5ab8f0','#fdfdfd'],['เหลือง','#ffd24f','#fdfdfd'],['แดง','#e0304a','#fdfdfd']],
+ (a,b)=>SB('M86 145 L97 130',a,1.4)+B(TRI,a)+S('M96 164 Q100 168 104 164',a,1.2)+P('M76 178 H124 L106 198 Q100 203 94 198Z',a)+SB('M76 179 L69 186',a,1.4)+C(70,186,1.6,b,'stroke-width=".8"')+C(130,186,1.6,b,'stroke-width=".8"'));
+D('บิกินี่บันโดผูกปม','a bandeau bikini top with a center knot and high-cut bottoms','minimal glam',[['ขาว','#fdfdfd','#e3b64a'],['ดำ','#2b2233','#e3b64a'],['เขียวมะนาว','#bfe86a','#fdfdfd'],['ส้มพีช','#ffb38a','#fdfdfd']],
+ (a,b)=>P('M78 146 Q100 141 122 146 L121 160 Q100 164 79 160Z',a)+C(100,153,3.4,a)+S('M97 152 Q94 158 96 162 M103 152 Q106 158 104 162',b,1)+P('M75 180 H125 L120 193 Q100 198 80 193Z',a)+S('M80 184 Q100 190 120 184',b,.9,'stroke-opacity=".7"'));
+D('บิกินี่เอวสูงลายทางวินเทจ','a retro halter bikini with a high-waisted striped bottom','retro cute',[['แดงขาว','#d6283f','#fdfdfd'],['กรมขาว','#2f3f6b','#fdfdfd'],['เขียวขาว','#3a9e7a','#fdfdfd'],['เหลืองขาว','#f3b72f','#fdfdfd']],
+ (a,b)=>SB('M85 146 L97 130',b,1.6)+B(TRI,a)+SB('M80 152 H97 M81 158 H96',b,1.1,'stroke-opacity=".85"')+P('M76 166 H124 L127 188 Q112 195 100 200 Q88 195 73 188Z',a)+S('M76 172 H124 M75 179 H125 M74 186 H126',b,1.1,'stroke-opacity=".85"')+P('M76 166 H124 V169 H76Z',b));
+D('บิกินี่ระบายสายไหล่','a ruffle-trimmed bikini with wide frilly straps and a frilled waist','cute retro',[['ชมพูพาสเทล','#ffc2dc','#fdfdfd'],['ฟ้าพาสเทล','#bcd9f5','#fdfdfd'],['เหลืองครีม','#fbe7a1','#fdfdfd'],['มินต์','#c4ecd6','#fdfdfd']],
+ (a,b)=>SB('M84 147 L90 133',a,3.4)+B(TRI,a)+S('M80 160 Q86 168 96 165 M104 165 Q114 168 120 160',a,2.6)+DT([[84,152],[91,148],[116,152],[109,148]],1.2,b,'stroke="none"')+P('M75 180 H125 L123 194 Q100 200 77 194Z',a)+S('M75 181 Q81 186 87 181 Q93 186 100 181 Q107 186 113 181 Q119 186 125 181',a,2.4)+bow(100,188,b,.5));
+D('ชุดว่ายน้ำสปอร์ตทูพีซ','a sporty two-piece swimsuit with a zip crop top and racer stripes','fresh cool',[['ดำส้ม','#2b2233','#ff8a3d'],['กรมฟ้า','#1f2b4d','#4fb8ff'],['ชมพูดำ','#ff5aa5','#2b2233'],['เขียวขาว','#2fa86b','#fdfdfd']],
+ (a,b)=>S('M84 146 L92 134 M116 146 L108 134',a,2.6)+P('M78 146 Q100 142 122 146 L121 164 H79Z',a)+S('M100 146 V164',b,1.3)+S('M79 157 H121',b,1.6)+P('M75 176 H125 L127 196 H101 L100 190 L99 196 H73Z',a)+SB('M77 178 L75 195',b,1.8)+S('M75 177 H125',b,1.2));
+D('ชุดว่ายน้ำวันพีซคัทเอาท์วงแหวน','a one-piece cut-out swimsuit with side gaps and a gold ring','glam minimal',[['ดำ','#2b2233','#f0c94a'],['ขาว','#fdfdfd','#f0c94a'],['แดงไวน์','#8a1f3d','#f0c94a'],['ฟ้าเทอร์ควอยซ์','#2fc4c8','#fdfdfd']],
+ (a,b)=>SB('M86 145 L97 130',a,1.6)+P('M78 146 Q90 142 100 150 Q110 142 122 146 L119 166 Q112 170 106 168 L108 176 L127 188 Q112 195 100 200 Q88 195 73 188 L92 176 L94 168 Q88 170 81 166Z',a)+S('M96 168 Q100 172 104 168',b,2)+C(100,170,3,'none','stroke="'+b+'" stroke-width="1.6"')+S('M75 186 H125',b,.9,'stroke-opacity=".6"'));
+SAFE(()=>{if(typeof drawGrid==='function')drawGrid()});
+})();
+</script>
+<script>
+/* ===== แพ็กเสริม 10b: บิกินี่เพิ่มอีก 6 แบบ + ดอกชบาทัดหู ===== */
+(()=>{
+if(window.__dressPack10b||typeof ITEMS==='undefined')return;window.__dressPack10b=true;
+const SAFE=f=>{try{f()}catch(e){console.warn('แพ็ก 10b:',e)}};
+const P=(d,c,a='')=>`<path d="${d}" fill="${c}" ${a}/>`,S=(d,c,w=2,a='')=>`<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none" ${a}/>`;
+const C=(x,y,r,c,a='')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" ${a}/>`;
+const flip=d=>{let c='',i=0;return d.replace(/[A-Za-z]|-?\d*\.?\d+/g,m=>{if(/[A-Za-z]/.test(m)){c=m;i=0;return m}const v=+m,o=c==='H'||(c!=='V'&&i%2===0)?200-v:v;i++;return String(+o.toFixed(2))})};
+const B=(d,c,a)=>P(d,c,a)+P(flip(d),c,a),SB=(d,c,w,a)=>S(d+' '+flip(d),c,w,a),DT=(p,r,c,a='stroke-width="1"')=>p.map(([x,y])=>C(x,y,r,c,a)).join('');
+const bow=(x,y,c,s=1)=>P(`M${x} ${y} L${x-10*s} ${y-7*s} L${x-10*s} ${y+7*s}Z M${x} ${y} L${x+10*s} ${y-7*s} L${x+10*s} ${y+7*s}Z`,c)+C(x,y,3*s,c);
+const fl=(x,y,r,c,k)=>[0,72,144,216,288].map(g=>C(+(x+r*Math.sin(g*Math.PI/180)).toFixed(1),+(y-r*Math.cos(g*Math.PI/180)).toFixed(1),+(r*.8).toFixed(2),c,'stroke-width="1"')).join('')+C(x,y,+(r*.55).toFixed(2),k,'stroke="none"');
+const TRI='M79 146 Q90 142 99 150 L96 166 Q86 170 80 160Z';
+const add=(k,n,en,t,v,fd)=>{const L=ITEMS[k];if(!L||L.some(i=>i.n===n))return;SAFE(()=>L.push({n,en,t:t.split(' '),v,d:fd(...v[0].slice(1)),...(k==='dress'?{bare:1}:{}),_p4:1,_p5:1}))};
+
+add('dress','บิกินี่ลายเชอร์รี่ผูกหน้า','a cherry-print triangle bikini with a front bow and tie-side bottoms','cute fresh retro',[['ขาวเชอร์รี่','#fff6ee','#e0304a','#4a9e5c'],['ชมพูเชอร์รี่','#ffd3e3','#e0304a','#4a9e5c'],['ฟ้าเชอร์รี่','#cfe6f7','#e0304a','#4a9e5c'],['เหลืองเชอร์รี่','#fbe7a1','#e0304a','#4a9e5c']],
+ (a,b,c)=>SB('M86 145 L97 130',b,1.2)+B(TRI,a)+DT([[84,153],[91,158],[85,160]],2.1,b,'stroke-width=".8"')+S('M84 151 Q86 148 88 148',c,.9)+bow(100,163,b,.5)+P('M76 178 H124 L106 198 Q100 203 94 198Z',a)+DT([[89,183],[111,183],[100,190]],2.1,b,'stroke-width=".8"')+SB('M76 179 L69 186',b,1.3)+bow(70,186,b,.35));
+
+add('dress','บิกินี่ถักโครเชต์พู่ห้อย','a crochet halter bikini with fringe tassels along the bottom','cute retro fresh',[['ครีม','#f3ead6','#c9a27a'],['ฟ้าพาสเทล','#bcd9f5','#fdfdfd'],['ชมพู','#ffc2dc','#fdfdfd'],['เหลืองมัสตาร์ด','#f0c24f','#fdfdfd']],
+ (a,b)=>SB('M86 145 L97 130',b,1.4)+B(TRI,a)+SB('M80 151 L96 163 M80 161 L94 150',b,.8,'stroke-opacity=".7"')+P('M76 178 H124 L120 193 Q100 199 80 193Z',a)+S('M79 184 L100 192 L121 184 M79 190 L100 184 L121 190',b,.8,'stroke-opacity=".7"')+S('M82 194 V203 M91 196 V205 M100 198 V207 M109 196 V205 M118 194 V203',b,1.4,'stroke-linecap="round"'));
+
+add('dress','บิกินี่เมอร์เมดเกล็ดปลา','a mermaid bikini with seashell cups and a shimmering scale-pattern bottom','fantasy cute fresh',[['ฟ้าเทอร์ควอยซ์','#8fd3f0','#d9c8f2'],['ชมพูไข่มุก','#ffb3d6','#fdfdfd'],['เขียวมินต์','#9fe3c8','#fdfdfd'],['ม่วงมุก','#c7b3f2','#fdfdfd']],
+ (a,b)=>SB('M86 145 L97 130',b,1.4)+B(TRI,a)+SB('M90 148 L88 164 M85 150 L84 162 M94 152 L92 165',b,.9,'stroke-opacity=".85"')+P('M75 180 H125 L121 194 Q100 200 79 194Z',a)+S('M80 184 q4 5 8 0 q4 5 8 0 q4 5 8 0 q4 5 8 0 q4 5 8 0',b,.9,'stroke-opacity=".9"')+S('M84 191 q4 4 8 0 q4 4 8 0 q4 4 8 0 q4 4 8 0',b,.8,'stroke-opacity=".7"')+DT([[100,172],[100,176]],1.4,b,'stroke-width=".6"'));
+
+add('dress','บิกินี่เกาะอกลายดอกชบาทรอปิคัล','a tropical hibiscus-print bandeau bikini with side-tie bottoms','fresh cute',[['ชมพูชบา','#ff8fbf','#fdfdfd','#3a9e7a'],['ส้มชบา','#ffb38a','#fdfdfd','#3a9e7a'],['ขาวชบาแดง','#fdfdfd','#e0304a','#3a9e7a'],['ฟ้าชบา','#9fd8f5','#fdfdfd','#3a9e7a']],
+ (a,b,c)=>P('M78 146 Q100 141 122 146 L121 161 Q100 165 79 161Z',a)+fl(88,153,3.4,b,'#ffd24f')+fl(110,156,3.4,b,'#ffd24f')+S('M94 150 Q98 156 94 160 M104 150 Q102 156 106 160',c,1.2)+P('M75 178 H125 L121 193 Q100 199 79 193Z',a)+fl(90,186,3,b,'#ffd24f')+fl(110,186,3,b,'#ffd24f')+SB('M75 179 L69 187',a,1.4));
+
+add('dress','บิกินี่เกาะอกหัวใจเว้า','a sweetheart-neckline bikini top with a heart ring and tie-side bottoms','cute glam',[['ชมพู','#ff9ac2','#fdfdfd'],['แดง','#e0304a','#fdfdfd'],['ลาเวนเดอร์','#c9a8f0','#fdfdfd'],['ดำ','#2b2233','#f0c94a']],
+ (a,b)=>SB('M85 147 L96 131',a,1.4)+P('M78 150 Q89 140 100 150 Q111 140 122 150 L120 164 Q100 168 80 164Z',a)+P('M100 164 L94.5 158.5 Q92.5 154.5 96.5 153.5 Q100 153.5 100 157 Q100 153.5 103.5 153.5 Q107.5 154.5 105.5 158.5Z',b,'stroke-width="1"')+P('M75 179 H125 L120 193 Q100 198 80 193Z',a)+SB('M75 180 L69 187',a,1.4)+SB('M88 186 Q90 183 93 185 Q96 183 96 187 L92 191Z',b,.8,'stroke-width=".8"'));
+
+add('dress','ทูพีซลายทางกระโปรงสั้นผูกโบว์','a striped two-piece swimsuit with a bow-front top and a mini swim skirt','cute retro fresh',[['ฟ้าขาว','#4f9fe8','#fdfdfd'],['แดงขาว','#d6283f','#fdfdfd'],['เหลืองขาว','#f3b72f','#fdfdfd'],['เขียวขาว','#3a9e7a','#fdfdfd']],
+ (a,b)=>SB('M86 145 L97 130',a,1.4)+B(TRI,a)+SB('M80 152 H97 M81 158 H96',b,1.1,'stroke-opacity=".9"')+bow(100,160,b,.6)+P('M74 178 H126 L132 198 Q100 204 68 198Z',a)+S('M76 186 H124 M71 193 H129',b,1.1,'stroke-opacity=".9"')+P('M74 178 H126 V181 H74Z',b));
+
+add('acc','ดอกชบาฮาวายทัดหู','a big hibiscus flower tucked behind the ear','cute fresh',[['ชมพู','#ff6fa8','#ffd24f'],['แดง','#e0304a','#ffd24f'],['ส้ม','#ff9a3d','#fff0a0'],['ม่วง','#b78ae8','#ffe680']],
+ (a,b)=>P('M47 72 Q55 66 62 73 Q54 79 47 72Z M58 77 Q64 72 71 79 Q63 83 58 77Z','#3a9e7a','stroke-width="1"')+[[60,55],[66.7,60.2],[64.1,68.1],[55.9,68.1],[53.3,60.2]].map(([x,y])=>C(x,y,5.4,a,'stroke-width="1"')).join('')+C(60,62,3.2,b,'stroke="none"')+S('M60 62 L70 55',b,1.2)+C(70,55,1.6,b,'stroke="none"'));
+
+SAFE(()=>{if(typeof drawGrid==='function')drawGrid()});
+})();
+</script>
+<script>
+/* ===== แพ็กเสริม 11: สไตล์ใหม่ (ทะเล · บิกินี่ · โบฮีเมียน · โรแมนติก) + ลูกค้าสายทะเล ===== */
+(()=>{
+if(window.__pack11||typeof ITEMS==='undefined'||typeof TAG==='undefined')return;window.__pack11=true;
+Object.assign(TAG,{beach:'ทะเล',bikini:'บิกินี่',boho:'โบฮีเมียน',romantic:'โรแมนติก'});
+if(typeof TG!=='undefined')Object.assign(TG,{beach:['acc','bag'],bikini:['acc','eyew'],boho:['acc','neck'],romantic:['neck','acc']});
+const R={
+ beach:/ว่ายน้ำ|บิกินี่|ชายหาด|ปีกกว้าง|หมวกฟาง|แตะ(?!ขนฟู)|เปลือกหอย|กันแดด|ฮาวาย|ผ้าคลุมสะโพก|ไหมพรมลายทางเปิดไหล่|ส้นเตี้ยโบว์|ผ้าคลุมผมลูกไม้ติดดอกไม้/,
+ bikini:/บิกินี่|ทูพีซ|ชุดว่ายน้ำระบาย/,
+ boho:/โบฮีเมียน|ลิลลี่|เปลือกหอย|ผ้าคลุมผมลูกไม้ติดดอกไม้|แตะรัดส้น|ผ้าถัก|ถัก|เชือก/,
+ romantic:/ลูกไม้|ระบาย|ลิลลี่|โบว์|ริบบิ้น|ดอกไม้|เจ้าหญิง|ผูกโบ/};
+Object.values(ITEMS).forEach(L=>L.forEach(i=>{for(const k in R)if(R[k].test(i.n)&&!i.t.includes(k))i.t.push(k)}));
+const T=(name,hair,sk,es,eye,place,line,want,avoid,color,r,mix)=>({name,hair,sk,es,eye,place,line,want,avoid,color,r,...(mix?{mix:want.slice(0,2)}:{})});
+[
+T('กะทิ','#2b2233',2,1,4,'เล่นน้ำทะเลวันหยุด','วันหยุดนี้ไปทะเล ขอบิกินี่น่ารักๆ สดใสนะ',['bikini','cute'],['cool','school'],'#38bdf8',['ลงทะเลได้เลย น่ารักสุดๆ!','น่ารักนะ แต่ยังไม่ทะเลเท่าไร','ใส่แบบนี้ลงน้ำไม่ได้นะ'],1),
+T('มะลิ','#8a5a3a',1,2,2,'ปาร์ตี้ริมสระ','ปาร์ตี้ริมสระ ขอบิกินี่หรูๆ ดูแพงนิดๆ',['bikini','glam'],['school','trad'],'#e0b13a',['ริมสระต้องยกให้เธอ!','หรูนิดๆ เพิ่มความแพงอีกหน่อย','ดูไม่เข้ากับปาร์ตี้สระเลย'],1),
+T('ทราย','#c98a43',3,0,1,'เดินชายหาดตอนเย็น','เดินชายหาดตอนเย็น ขอลุคโบฮีเมียนสบายๆ ลมพัดสวย',['boho','beach'],['cool','school'],'#e0a96d',['ลมพัดแล้วสวยสุดๆ!','โบโฮนิดๆ ยังไม่ค่อยเข้าหาด','ทรายคงติดชุดเต็มเลย'],1),
+T('ชมพู่','#ffc2dc',0,0,6,'เดทชิลล์ที่ชายหาด','เดทที่ชายหาด ขอลุคโรแมนติกอ่อนหวาน',['romantic','beach'],['cool','fantasy'],'#ff9ac2',['โรแมนติกจนแฟนใจละลาย!','หวานนะ ยังไม่โรแมนติกพอ','ดูไม่เหมือนไปเดทเลย'],1),
+T('ปลาวาฬ','#17121d',4,3,0,'ซ้อมว่ายน้ำที่สระ','วันนี้ซ้อมว่ายน้ำ ขอชุดคล่องตัว ไม่เกะกะ',['fresh','beach'],['glam','fantasy'],'#2f8fe0',['คล่องตัวเหมือนนักกีฬา!','ว่ายได้ ยังไม่คล่องเท่าไร','ใส่แบบนี้ว่ายไม่ไหว'],1)
+].forEach(c=>{if(typeof THEMES!=='undefined'&&!THEMES.some(t=>t.name===c.name))THEMES.push(c)});
+try{if(typeof drawGrid==='function')drawGrid()}catch(e){}
 })();
 </script>
 <script>

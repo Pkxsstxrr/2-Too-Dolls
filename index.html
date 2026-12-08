@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>2 too dolls</title>
-<meta name="app-version" content="1.0.18">
+<meta name="app-version" content="1.0.19">
 <meta name="theme-color" content="#ff4fa3">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2352,6 +2352,7 @@ function png5(k,cap){
  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 }
 const scName=k=>(SCN5.find(s=>s[0]===k)||['','ไม่มีฉาก'])[1];
+window.__sc5={svg:svg5,list:SCN5,png:png5,t5:t5};
 
 /* ================= ห้องแต่งตัวอิสระ ================= */
 const T=q('#tools')||q('.tools')||(q('#rnd')&&q('#rnd').parentNode);
@@ -2662,6 +2663,7 @@ async function savePng(blob,name){
  if(ios||standalone){showPngDialog(url);return}
  const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},800);toast('บันทึกรูปแล้ว')
 }
+window.savePng=savePng;
 function snapNow(){
  const f=q('#fig');if(!f)return;const t=THEMES[ti];
  SAFE(()=>toPng(f.innerHTML,f.getAttribute('viewBox'),store.scene===false?null:sceneKey(t),`${t.name} · ${t.place}`,'2toodolls-'+t.name));
@@ -2901,7 +2903,7 @@ function styleOutfit(A,B,pi,pick){
  const avoid=THEMES[ti].avoid||[],tg=[A,B].filter(Boolean);
  const swim=tg.some(t=>t==='bikini'||t==='beach');
  const tt=(k,t)=>t==='bikini'&&!ITEMS[k].some(i=>i.t.includes('bikini'))?'beach':t;
- const all=k=>ITEMS[k].map((_,i)=>i);
+ const all=k=>{const L=ITEMS[k].map((_,i)=>i),F=L.filter(i=>!(window.__lk&&window.__lk.isLocked(k,i)));return F.length?F:L};
  const okI=(k,i)=>!ITEMS[k][i].t.some(x=>avoid.includes(x));
  const cand=(k,t,other)=>{let L=all(k).filter(i=>okI(k,i)&&(!t||ITEMS[k][i].t.includes(t)));
   const pure=other?L.filter(i=>!ITEMS[k][i].t.includes(other)):L;return pure.length?pure:L};
@@ -3335,5 +3337,605 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  });
 }
 </script>
+<style>
+/* ================= แถบโหมด + โหมดคู่เพื่อน ================= */
+.modebar{display:flex;gap:6px;margin:0 0 8px}
+.modebar button{flex:1;padding:7px 6px;border-radius:14px;border:2px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.modebar button[aria-pressed="true"]{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
+body.duo .order,body.duo #go,body.duo #result,body.duo #setbar,body.duo #accbar,body.duo #qline4,body.duo #tools2,body.duo #fp5,body.duo .scn,body.duo .promptbox{display:none!important}
+.duop{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:10px 12px;margin:0 0 8px}
+.duop[hidden]{display:none}
+.duop h3{margin:0;font-size:16px}
+.duop .dd{margin:2px 0 6px;font-size:13px;color:var(--mute)}
+.duop .dsel{display:flex;gap:6px;margin:6px 0}
+.duop .dsel button{flex:1;display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:14px;border:2px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:13px;cursor:pointer;text-align:left}
+.duop .dsel button[aria-pressed="true"]{border-color:var(--btn);background:color-mix(in srgb,var(--btn) 12%,var(--surface))}
+.duop .dsel svg{width:42px;height:34px;flex:none}
+.duop .dsel small{display:block;color:var(--mute);font-size:11px}
+.duop .drow{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.duop .dres{margin-top:8px;padding:8px 10px;border-radius:14px;background:color-mix(in srgb,var(--accent) 10%,var(--surface));border:2px dashed var(--line)}
+.duop .dres b{font-size:15px}
+.duop .hearts{letter-spacing:2px;font-size:18px}
+.duop .prow{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin:2px 0}
+.duop .go2{width:100%;padding:9px;border-radius:16px;border:0;background:var(--btn);color:var(--btnink);font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+</style>
+<script>
+(function(){
+if(window.__duoPack||typeof ITEMS==='undefined')return;window.__duoPack=true;
+const Q=s=>document.querySelector(s);
+const sf=f=>{try{return f()}catch(e){console.warn(e)}};
+const T5=m=>{(window.__sc5&&window.__sc5.t5?window.__sc5.t5:toast)(m)};
+
+/* ---------- ตัวจัดการโหมด (ใช้ร่วมกับรันเวย์ ฯลฯ) ---------- */
+const M=window.__modes={list:[],cur:'main',
+ reg(id,label,on,off){this.list.push({id,label,on,off});drawBar()},
+ go(id){
+  if(id===this.cur)return;
+  const o=this.list.find(x=>x.id===this.cur);if(o&&o.off)sf(()=>o.off());
+  this.cur=id;document.body.dataset.mode=id;
+  const n=this.list.find(x=>x.id===id);if(n&&n.on)sf(()=>n.on());
+  drawBar();
+ }};
+M.list.push({id:'main',label:'โหมดหลัก',on(){},off(){}});
+const app=Q('.app'),top=Q('.top');
+if(app&&!Q('#modebar')){const n=document.createElement('nav');n.className='modebar';n.id='modebar';n.setAttribute('aria-label','เลือกโหมดเกม');(top||app.firstChild).insertAdjacentElement(top?'afterend':'beforebegin',n)}
+function drawBar(){
+ const b=Q('#modebar');if(!b)return;
+ b.innerHTML=M.list.map(m=>`<button data-m="${m.id}" aria-pressed="${M.cur===m.id}">${m.label}</button>`).join('');
+ b.querySelectorAll('button').forEach(x=>x.onclick=()=>M.go(x.dataset.m));
+}
+drawBar();
+
+/* ---------- ข้อมูลตัวช่วย ---------- */
+const BODYK=['top','bottom','dress','outer','shoes'];
+const worn=d=>Object.keys(d.sel).filter(k=>d.sel[k]>=0&&ITEMS[k]&&ITEMS[k][d.sel[k]]).map(k=>{const it=ITEMS[k][d.sel[k]],v=it.v&&it.v[d.col[k]||0];return{k,it,i:d.sel[k],c:d.col[k]||0,hex:v&&/^#[0-9a-f]{6}$/i.test(v[1])?v[1]:null}});
+const complete=d=>d.sel.hair>=0&&(d.sel.dress>=0||(d.sel.top>=0&&d.sel.bottom>=0))&&d.sel.shoes>=0;
+const tagN=(d,t)=>worn(d).filter(w=>w.it.t.includes(t)).length;
+const hsl=h=>{const n=parseInt(h.slice(1),16),r=(n>>16&255)/255,g=(n>>8&255)/255,b=(n&255)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn;let H=0,S=0;if(d){S=d/(1-Math.abs(2*l-1));H=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;H=(H*60+360)%360}return{h:H,s:S,l}};
+const bodyCols=d=>worn(d).filter(w=>BODYK.includes(w.k)&&w.hex).map(w=>hsl(w.hex));
+const avgL=d=>{const c=bodyCols(d);return c.length?c.reduce((a,x)=>a+x.l,0)/c.length:.5};
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const spread=hs=>{if(hs.length<2)return 0;const s=[...hs].sort((a,b)=>a-b);let mg=s[0]+360-s[s.length-1];for(let i=1;i<s.length;i++)mg=Math.max(mg,s[i]-s[i-1]);return 360-mg};
+const SIMK=['hair','top','bottom','dress','shoes','outer','acc','ear','eyew','neck','bag','hand','wing','legs'];
+function sim(A,B){
+ const ks=SIMK.filter(k=>A.sel[k]>=0||B.sel[k]>=0);if(!ks.length)return 0;
+ let s=0;ks.forEach(k=>{const a=A.sel[k],b=B.sel[k];
+  if(a>=0&&a===b)s+=(A.col[k]||0)===(B.col[k]||0)?1:.6;
+  else if(a>=0&&b>=0){const ta=ITEMS[k][a].t,tb=ITEMS[k][b].t;if(ta.some(x=>tb.includes(x)))s+=.25}});
+ return s/ks.length;
+}
+const nm=s=>s===0?'ตัวซ้าย':'ตัวขวา';
+
+/* ---------- โจทย์คู่ ---------- */
+const PAIRS=[['cute','cool'],['glam','minimal'],['school','fantasy'],['retro','glam'],['trad','cool']].filter(p=>p.every(x=>TAG[x]));
+const TH=['cute','cool','retro','glam','minimal','school','fantasy','trad','fresh'].filter(x=>TAG[x]);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const KINDS=['theme','opp','color','mono','event','angel','twin'];
+function makeRound(){
+ let kind;do{kind=pick(KINDS)}while(kind===D.lastKind&&KINDS.length>1);D.lastKind=kind;
+ const r={kind};
+ if(kind==='theme'){r.tag=pick(TH);r.title=`ธีม${TAG[r.tag]}ทั้งคู่`;r.desc=`แต่งสไตล์${TAG[r.tag]}ให้ได้คนละ 4 ชิ้นขึ้นไป แต่อย่าแต่งเหมือนกันเด๊ะนะ`}
+ else if(kind==='opp'){const p=pick(PAIRS),sw=Math.random()<.5;r.tags=sw?[p[1],p[0]]:p;r.title='คู่ตรงข้าม';r.desc=`${nm(0)}สไตล์${TAG[r.tags[0]]} · ${nm(1)}สไตล์${TAG[r.tags[1]]} (คนละ 4 ชิ้นขึ้นไป)`}
+ else if(kind==='color'){r.title='คู่โทนสีเดียวกัน';r.desc='ใส่สีให้อยู่ในโทนเดียวกันทั้งคู่ แต่ชุดต้องไม่เหมือนกัน'}
+ else if(kind==='mono'){r.light=Math.random()<.5?0:1;r.title='ขาว–ดำ';r.desc=`${nm(r.light)}แต่งโทนสว่าง · ${nm(1-r.light)}แต่งโทนเข้ม`}
+ else if(kind==='event'){const L=THEMES.filter(t=>!t.mix&&t.want&&t.want.length);const t=pick(L.length?L:THEMES);r.theme=t;r.title=`ไปงานด้วยกัน: ${t.place}`;r.desc=`${t.name}ชวนเพื่อนไปงาน ใส่ให้เข้าธีม (ชอบ ${t.want.map(x=>TAG[x]).join(' ')}${t.avoid&&t.avoid.length?' · เลี่ยง '+t.avoid.map(x=>TAG[x]).join(' '):''})`}
+ else if(kind==='angel'){r.title='นางฟ้ากับปีศาจ';r.desc=`${nm(0)}เป็นนางฟ้า (โทนสว่าง) · ${nm(1)}เป็นปีศาจ (โทนเข้ม) ใส่ปีกหรือหางทั้งคู่ และเน้นแฟนตาซี`}
+ else{r.title='แฝดคู่ซี้';r.desc='แต่งให้เหมือนกันมากที่สุด ทั้งผม ชุด และของแต่ง (ปุ่มก๊อปชุดใช้ไม่ได้ในรอบนี้)'}
+ return r;
+}
+function score(r,A,B){
+ const parts=[];let s=0;const ds=[A,B];
+ const cnt=(d,tags)=>worn(d).filter(w=>w.it.t.some(x=>tags.includes(x))).length;
+ const diff=clamp((1-sim(A,B))/.5);
+ if(r.kind==='theme'){const a=clamp(tagN(A,r.tag)/4),b=clamp(tagN(B,r.tag)/4);parts.push([nm(0)+' สไตล์'+TAG[r.tag],a],[nm(1)+' สไตล์'+TAG[r.tag],b],['แต่งไม่ซ้ำกัน',diff]);s=.4*a+.4*b+.2*diff}
+ else if(r.kind==='opp'){const a=clamp(tagN(A,r.tags[0])/4),b=clamp(tagN(B,r.tags[1])/4);parts.push([nm(0)+' '+TAG[r.tags[0]],a],[nm(1)+' '+TAG[r.tags[1]],b]);s=(a+b)/2}
+ else if(r.kind==='color'){
+  const cs=[...bodyCols(A),...bodyCols(B)].filter(c=>c.s>.2&&c.l>.15&&c.l<.9);
+  const sp=spread(cs.map(c=>c.h));const h=cs.length<2?.85:clamp(1-Math.max(0,sp-60)/120);
+  parts.push(['โทนสีเข้ากัน',h],['แต่งไม่ซ้ำกัน',diff]);s=.7*h+.3*diff}
+ else if(r.kind==='mono'){const lt=[0,0];lt[r.light]=clamp((avgL(ds[r.light])-.4)/.35);lt[1-r.light]=clamp((.6-avgL(ds[1-r.light]))/.35);
+  parts.push([nm(r.light)+' โทนสว่าง',lt[r.light]],[nm(1-r.light)+' โทนเข้ม',lt[1-r.light]]);s=(lt[0]+lt[1])/2}
+ else if(r.kind==='event'){const w=r.theme.want,av=r.theme.avoid||[];
+  const f=d=>clamp(cnt(d,w)/4-.18*cnt(d,av));const a=f(A),b=f(B);parts.push([nm(0)+' เข้าธีมงาน',a],[nm(1)+' เข้าธีมงาน',b]);s=(a+b)/2}
+ else if(r.kind==='angel'){
+  const f=(d,light)=>{const wing=d.sel.wing>=0?1:0,fan=clamp(tagN(d,'fantasy')/2),tone=light?clamp((avgL(d)-.4)/.35):clamp((.6-avgL(d))/.35);return{v:.35*wing+.2*fan+.45*tone,wing,tone}};
+  const a=f(A,true),b=f(B,false);parts.push([nm(0)+' นางฟ้า',a.v],[nm(1)+' ปีศาจ',b.v]);s=(a.v+b.v)/2}
+ else{const v=sim(A,B);parts.push(['เหมือนกัน',v]);s=v}
+ return{score:Math.round(clamp(s)*100),parts};
+}
+
+/* ---------- สถานะโหมดคู่ ---------- */
+const mkLook=(o)=>{const L={...DEF_LOOK,...o};LOOKS.forEach(x=>{if(L[x.k]>=x.o.length)L[x.k]=0});return L};
+const mkDoll=(look,hair,hcol)=>{const s=EMPTY(),c=Object.fromEntries(SLOTS.map(x=>[x[0],0]));s.hair=Math.min(hair,ITEMS.hair.length-1);c.hair=hcol;return{sel:s,col:c,look:mkLook(look)}};
+const D={on:false,act:0,round:null,paid:false,res:null,lastKind:null,scene:'studio',saved:null,
+ dolls:[mkDoll({skin:1,eye:0,iris:0},0,0),mkDoll({skin:3,eye:1,iris:2},3,2)]};
+window.__duo=D;
+window.__duoH={worn,complete,tagN,bodyCols,spread,avgL,clamp,mkLook,mkDoll,rndOne,hsl};
+const DX=92;
+
+function syncAct(){const d=D.dolls[D.act];d.sel=sel;d.col=col;d.look=look}
+function duoStage(){
+ const f=Q('#fig');if(!f)return;syncAct();
+ const sy=D.dolls.map(d=>TALL[d.look.height][1]),mx=Math.max(...sy);
+ const y0=14-(1.12-mx)*201;
+ f.setAttribute('viewBox',`34 ${y0.toFixed(1)} ${132+DX} 344`);
+ const gnd=D.dolls.map((d,i)=>`<ellipse cx="${100+i*DX}" cy="${(y0+338).toFixed(1)}" rx="40" ry="5" fill="#ff4fa3" opacity="${i===D.act?.38:.1}"/>`).join('');
+ f.innerHTML=gnd+D.dolls.map((d,i)=>`<g transform="translate(${i*DX} ${((mx-sy[i])*201).toFixed(1)})">${figure(d.sel,d.look,mood,d.col,true,'')}</g>`).join('');
+ const st=Q('.stage');
+ if(st){const k=D.scene,S=k&&window.__sc5?window.__sc5.svg(k):'';
+  if(S){st.style.backgroundImage=`url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(S.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" '))}")`;st.style.backgroundSize='cover';st.style.backgroundPosition='center'}
+  else{st.style.backgroundImage='';st.style.backgroundSize=''}}
+}
+const _ds=window.drawStage;
+window.drawStage=function(){if(D.on)return duoStage();return _ds.apply(this,arguments)};
+
+function portrait(d){return`<svg viewBox="40 18 120 100" aria-hidden="true">${figure(d.sel,d.look,'n',d.col,true,'')}</svg>`}
+function drawDuo(){
+ const p=Q('#duop');if(!p)return;p.hidden=!D.on;if(!D.on)return;
+ const r=D.round;
+ const sc=(window.__sc5&&window.__sc5.list.find(x=>x[0]===D.scene))||['','ไม่มีฉาก'];
+ const tg=i=>r.kind==='opp'?`สไตล์${TAG[r.tags[i]]}`:r.kind==='mono'?(r.light===i?'โทนสว่าง':'โทนเข้ม'):r.kind==='angel'?(i===0?'นางฟ้า':'ปีศาจ'):'แตะเพื่อแต่ง';
+ p.innerHTML=`<h3>${r.title}</h3><p class="dd">${r.desc}</p>
+ <div class="dsel">${D.dolls.map((d,i)=>`<button data-d="${i}" aria-pressed="${D.act===i}">${portrait(d)}<span>${nm(i)}${complete(d)?' ✓':''}<small>${tg(i)}</small></span></button>`).join('')}</div>
+ <div class="drow"><button class="sm" id="dRnd">สุ่มคู่</button><button class="sm" id="dCopy"${r.kind==='twin'?' disabled':''}>ก๊อปชุดไปอีกตัว</button><button class="sm" id="dSwap">สลับชุด</button><button class="sm" id="dSc">ฉาก: ${sc[1]}</button></div>
+ <button class="go2" id="dGo">${D.res?'ส่งอีกครั้ง':'ส่งคู่เข้าประกวด'}</button>
+ <div class="drow"><button class="sm" id="dNew">รอบใหม่</button><button class="sm" id="dAlb">เก็บลงอัลบั้ม</button><button class="sm" id="dPng">บันทึกรูปคู่</button></div>
+ <div id="dRes"></div>`;
+ p.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>pickDoll(+b.dataset.d));
+ Q('#dRnd').onclick=rndPair;Q('#dCopy').onclick=copyAct;Q('#dSwap').onclick=swapDolls;Q('#dSc').onclick=nextScene;
+ Q('#dGo').onclick=submit;Q('#dNew').onclick=()=>{D.round=makeRound();D.paid=false;D.res=null;drawDuo()};
+ Q('#dAlb').onclick=albumPair;Q('#dPng').onclick=()=>window.__sc5&&window.__sc5.png(D.scene||null,('คู่เพื่อน '+r.title).replace(/[^\p{L}\p{M}\p{N} ]/gu,''));
+ if(D.res)showRes();
+}
+function pickDoll(i){
+ syncAct();D.act=i;const d=D.dolls[i];sel=d.sel;col=d.col;look=d.look;
+ refresh();drawDuo();
+}
+function afterEdit(){D.on&&(refresh(),drawDuo())}
+function rndOne(d){
+ const keys=SLOTS.map(s=>s[0]);
+ const pk=k=>{const L=ITEMS[k];if(!L||!L.length)return;const i=Math.floor(Math.random()*L.length),it=L[i];d.sel[k]=i;d.col[k]=Math.floor(Math.random()*(it._b||it.v.length))};
+ keys.forEach(k=>{d.sel[k]=-1;d.col[k]=0});
+ ['hair','shoes'].forEach(pk);
+ if(Math.random()<.4)pk('dress');else{pk('top');pk('bottom')}
+ ['acc','ear','eyew','neck','bag','hand','outer','wing'].forEach(k=>{if(Math.random()<.4)pk(k)});
+}
+function rndPair(){syncAct();D.dolls.forEach(rndOne);const d=D.dolls[D.act];sel=d.sel;col=d.col;D.res=null;afterEdit()}
+function copyAct(){
+ syncAct();const a=D.dolls[D.act],b=D.dolls[1-D.act];
+ SLOTS.forEach(([k])=>{b.sel[k]=a.sel[k];b.col[k]=a.col[k]});D.res=null;afterEdit();T5('ก๊อปชุดไปอีกตัวแล้ว')
+}
+function swapDolls(){
+ syncAct();const[a,b]=D.dolls;
+ SLOTS.forEach(([k])=>{[a.sel[k],b.sel[k]]=[b.sel[k],a.sel[k]];[a.col[k],b.col[k]]=[b.col[k],a.col[k]]});D.res=null;afterEdit()
+}
+function nextScene(){
+ const L=(window.__sc5&&window.__sc5.list)||[];if(!L.length)return;
+ const i=L.findIndex(x=>x[0]===D.scene);D.scene=L[(i+1)%L.length][0];refresh();drawDuo()
+}
+const heart=v=>{const n=Math.round(v*5);return'♥'.repeat(n)+'♡'.repeat(5-n)};
+function showRes(){
+ const e=Q('#dRes');if(!e||!D.res)return;const R=D.res;
+ e.innerHTML=`<div class="dres"><b>ความเข้ากัน ${R.score}/100</b> <span class="hearts">${heart(R.score/100)}</span>
+ ${R.parts.map(([l,v])=>`<div class="prow"><span>${l}</span><span>${heart(v)}</span></div>`).join('')}
+ <div class="prow"><b>${R.msg}</b></div></div>`;
+}
+function submit(){
+ syncAct();const[A,B]=D.dolls;
+ const bad=[A,B].map((d,i)=>complete(d)?null:nm(i)).filter(Boolean);
+ if(bad.length){T5(bad.join(' และ ')+' ยังแต่งไม่ครบ (ผม + ชุด + รองเท้า)');return}
+ const R=score(D.round,A,B);
+ let coin=0;
+ if(!D.paid){coin=R.score>=90?40:R.score>=75?28:R.score>=55?16:6;coins+=coin;D.paid=true;
+  store.duo=store.duo||{n:0,best:0};store.duo.n++;store.duo.best=Math.max(store.duo.best,R.score);save();
+  const c=Q('#coins');if(c)c.textContent='เหรียญ '+coins;
+  if(window.__ev)sf(()=>window.__ev('duo',{score:R.score,kind:D.round.kind}))}
+ R.msg=coin?`ได้เหรียญ +${coin}`:'รอบนี้รับเหรียญไปแล้ว กด "รอบใหม่" เพื่อเล่นต่อ';
+ D.res=R;drawDuo();
+}
+function albumPair(){
+ syncAct();
+ const mk=(d,i)=>{const e={who:'คู่เพื่อน · '+nm(i),place:D.round.title,sc:null,stars:0,score:D.res?D.res.score:'-',hair:'#2b2233',look:JSON.parse(JSON.stringify(d.look)),sel:{},col:{},d:Date.now()};
+  Object.keys(d.sel).forEach(k=>{const L=ITEMS[k];if(L&&d.sel[k]>=0&&L[d.sel[k]]){e.sel[k]=L[d.sel[k]].n;e.col[k]=d.col[k]||0}});return e};
+ store.album=[mk(D.dolls[0],0),mk(D.dolls[1],1),...(store.album||[])].slice(0,30);save();T5('เก็บคู่เพื่อนลงอัลบั้มแล้ว');
+}
+
+/* ---------- เข้า/ออกโหมด ---------- */
+const st0=Q('#tools2')||Q('.mode');
+if(st0&&!Q('#duop')){const p=document.createElement('section');p.className='duop';p.id='duop';p.hidden=true;(Q('#tools2')||Q('.mode')).insertAdjacentElement('beforebegin',p)}
+Q('#fig')&&Q('#fig').addEventListener('click',e=>{if(!D.on)return;const r=e.currentTarget.getBoundingClientRect();pickDoll(e.clientX<r.left+r.width/2?0:1)});
+M.reg('duo','คู่เพื่อน',function on(){
+ {const fp=Q('#fp5'),o=Q('#out5');if(fp&&!fp.hidden&&o)o.click()}
+ D.saved={sel,col,look,tab,mode,done,ti};
+ D.on=true;done=false;mode='wear';
+ if(!D.round){D.round=makeRound();D.paid=false;D.res=null}
+ const d=D.dolls[D.act];sel=d.sel;col=d.col;look=d.look;
+ document.body.classList.add('duo');
+ sf(drawMode);refresh();drawDuo();
+},function off(){
+ syncAct();D.on=false;
+ const s=D.saved;if(s){sel=s.sel;col=s.col;look=s.look;tab=s.tab;mode=s.mode;done=s.done;ti=s.ti}
+ document.body.classList.remove('duo');
+ const st=Q('.stage');if(st){st.style.backgroundImage='';st.style.backgroundSize='';st.style.backgroundPosition=''}
+ const p=Q('#duop');if(p)p.hidden=true;
+ sf(drawMode);sf(drawOrder);refresh();
+});
+})();
+</script>
+
+<style>
+/* ================= ของหายาก + ตู้สุ่ม + เหรียญตรา ================= */
+.it{position:relative}
+.it .rk{position:absolute;top:6px;right:6px;font-size:11px;line-height:1.5;background:#2b1b33;color:#fff;border-radius:10px;padding:0 7px;z-index:1}
+.it .rk.o{background:#f0b429;color:#3b2a00}
+.it.lk5 svg{filter:grayscale(.75) opacity(.5)}
+.it.sr5{border-color:#f0b429}
+.d5 .gcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px;margin:10px 0}
+.d5 .gcard{border:2px solid var(--line);border-radius:14px;padding:6px;text-align:center;font-size:12px;background:var(--surface);animation:gp .45s ease both}
+.d5 .gcard.r1{border-color:#c06be0}.d5 .gcard.r2{border-color:#f0b429;background:color-mix(in srgb,#f0b429 14%,var(--surface))}
+.d5 .gcard b{display:block;font-size:13px}
+.d5 p{margin:4px 0}
+.d5 .brow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.bdg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}
+.bd{border:2px solid var(--line);border-radius:14px;padding:8px;text-align:center;font-size:12px;background:var(--surface)}
+.bd .be{font-size:30px;line-height:1.2}
+.bd b{display:block;font-size:13px}
+.bd.off{opacity:.55;filter:grayscale(.8)}
+.bd .bar{height:6px;border-radius:4px;background:var(--line);margin-top:4px;overflow:hidden}
+.bd .bar i{display:block;height:100%;background:var(--btn)}
+@keyframes gp{from{transform:scale(.6) rotate(-6deg);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.d5 .gcard{animation:none}}
+</style>
+<script>
+(function(){
+if(window.__unlockPack||typeof ITEMS==='undefined')return;window.__unlockPack=true;
+const Q=s=>document.querySelector(s);
+const sf=f=>{try{return f()}catch(e){console.warn('unlock',e)}};
+const say=m=>{(window.__sc5&&window.__sc5.t5?window.__sc5.t5:(typeof toast==='function'?toast:()=>{}))(m)};
+const showCoins=()=>{const c=Q('#coins');if(c)c.textContent='เหรียญ '+coins};
+store.own5=store.own5||[];store.bd=store.bd||{};
+const ST=store.st=Object.assign({orders:0,three:0,perfect:0,duo:0,duoBest:0,pulls:0,pity:0,styles:{},runway:0,runwayBest:0,peak:0},store.st||{});
+
+/* ---------- กำหนดของหายาก (คงที่ต่อชื่อชิ้น ไม่เปลี่ยนเมื่อมีของใหม่) ---------- */
+const key=(k,i)=>k+':'+ITEMS[k][i].n;
+const hash=s=>{let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
+const inP=new Set();PRESETS.forEach(p=>Object.entries(p.w).forEach(([k,v])=>inP.add(k+':'+[].concat(v)[0])));
+const LOCKS=['hair','top','bottom','dress','outer','shoes','acc','ear','eyew','neck','bag','hand','wing'];
+const SRK=['dress','wing','acc','hair','outer'];
+const PRICE={dress:120,wing:120,top:90,bottom:90,outer:90,shoes:90,hair:90};
+const R1=[],R2=[];
+LOCKS.forEach(k=>(ITEMS[k]||[]).forEach((it,i)=>{
+ const kk=k+':'+it.n;if(inP.has(kk)||it.rar)return;
+ if(k==='wing'){if(hash(kk+'sr')%100<40){it.rar=2;R2.push([k,i])}else{it.rar=1;it.price=PRICE.wing;R1.push([k,i])}return}
+ if(SRK.includes(k)&&it.t.includes('fantasy')&&hash(kk+'sr')%100<22){it.rar=2;R2.push([k,i]);return}
+ if(hash(kk+'r')%100<24){it.rar=1;it.price=PRICE[k]||60;R1.push([k,i])}
+}));
+const owned=(k,i)=>{const it=ITEMS[k]&&ITEMS[k][i];return !it||!it.rar||store.own5.includes(k+':'+it.n)};
+const isLocked=(k,i)=>!owned(k,i);
+window.__lk={isLocked,R1,R2};
+const grant=(k,i)=>{const kk=key(k,i);if(!store.own5.includes(kk))store.own5.push(kk)};
+const cntOwn=L=>L.filter(([k,i])=>owned(k,i)).length;
+
+/* ---------- ถอดของที่ยังไม่ปลดล็อกออกจากตัวละคร ---------- */
+function fix(s,c){Object.keys(s).forEach(k=>{if(s[k]>=0&&isLocked(k,s[k])){s[k]=-1;c[k]=0}})}
+function sanitizeAll(){fix(sel,col);if(window.__duo)window.__duo.dolls.forEach(d=>fix(d.sel,d.col))}
+const _rf=window.refresh;window.refresh=function(){sf(sanitizeAll);return _rf.apply(this,arguments)};
+
+/* ---------- ตกแต่งตารางของในแท็บ ---------- */
+function decorGrid(){
+ const g=Q('#grid');if(!g||typeof tab==='undefined'||!ITEMS[tab])return;
+ g.querySelectorAll('.it[data-i]').forEach(b=>{
+  const i=+b.dataset.i;if(i<0)return;const it=ITEMS[tab][i];if(!it||!it.rar)return;
+  const own=owned(tab,i);
+  b.insertAdjacentHTML('afterbegin',`<span class="rk${it.rar===2?' o':''}">${own?(it.rar===2?'👑':'★'):it.rar===2?'👑 ตู้สุ่ม':'🔒 '+it.price}</span>`);
+  if(it.rar===2)b.classList.add('sr5');
+  if(!own){b.classList.add('lk5');const k=tab;b.onclick=()=>openLock(k,i)}
+ });
+}
+const _dg=window.drawGrid;window.drawGrid=function(){const r=_dg.apply(this,arguments);sf(decorGrid);return r};
+
+/* ---------- กล่องข้อความ ---------- */
+function dlg(id,render){
+ let d=Q('#'+id);
+ if(!d){d=document.createElement('dialog');d.id=id;d.className='d4 d5';document.body.appendChild(d);d.addEventListener('click',e=>{if(e.target===d)d.close()})}
+ render(d);if(d.showModal){if(!d.open)d.showModal()}else d.setAttribute('open','');return d;
+}
+const thumb=(k,i)=>{const vb=SLOTS.find(s=>s[0]===k)[2],one=EMPTY();one[k]=i;return`<svg viewBox="${vb}" aria-hidden="true" style="display:block;width:100%;height:96px">${figure(one,look,'n',{},false)}</svg>`};
+const RN=['','หายาก ★','สุดหายาก 👑'];
+function openLock(k,i){
+ const it=ITEMS[k][i];
+ dlg('lk5',d=>{
+  d.innerHTML=`<div class="d4h"><div><b>${it.n}</b><span>${RN[it.rar]} · มี ${coins} เหรียญ</span></div><button class="sm" data-x>ปิด</button></div>
+  <div style="max-width:150px;margin:6px auto">${thumb(k,i)}</div>
+  <p>${it.rar===2?'ของสุดหายากซื้อไม่ได้ ต้องสุ่มจากตู้สุ่ม หรือรับจากเหรียญตรา':'ปลดล็อกแล้วใส่ได้ตลอด หรือลองสุ่มจากตู้สุ่มก็ได้'}</p>
+  <div class="brow">${it.rar===1?`<button class="sm" data-buy>ปลดล็อก ${it.price} เหรียญ</button>`:''}<button class="sm" data-gc>ไปตู้สุ่ม</button></div>`;
+  d.querySelector('[data-x]').onclick=()=>d.close();
+  const b=d.querySelector('[data-buy]');
+  if(b)b.onclick=()=>{
+   if(coins<it.price){say(`ต้องใช้ ${it.price} เหรียญ ตอนนี้มี ${coins} เหรียญ`);return}
+   coins-=it.price;grant(k,i);save();showCoins();d.close();say(`ปลดล็อก ${it.n} แล้ว`);sf(()=>refresh());sf(check)};
+  d.querySelector('[data-gc]').onclick=()=>{d.close();openGacha()};
+ });
+}
+
+/* ---------- ตู้สุ่ม ---------- */
+const COST=40;
+function pullOnce(){
+ ST.pity++;
+ const p1=R1.filter(([k,i])=>!owned(k,i)),p2=R2.filter(([k,i])=>!owned(k,i));
+ const roll=Math.random();
+ let kind=roll<.04&&p2.length?2:(roll<.3||ST.pity>=10)&&p1.length?1:0;
+ if(kind===2&&!p2.length)kind=p1.length?1:0;
+ if(kind){const pool=kind===2?p2:p1,[k,i]=pool[Math.floor(Math.random()*pool.length)];grant(k,i);ST.pity=0;return{k,i,kind}}
+ const back=12+Math.floor(Math.random()*19);coins+=back;return{back,kind:0};
+}
+function doPull(n){
+ const cost=COST*n-(n===10?40:0);
+ if(coins<cost){say(`ต้องใช้ ${cost} เหรียญ ตอนนี้มี ${coins} เหรียญ`);return}
+ coins-=cost;const res=[];for(let j=0;j<n;j++){res.push(pullOnce());ST.pulls++}
+ save();showCoins();sf(check);sf(()=>refresh());renderGacha(res);
+}
+function renderGacha(res){
+ dlg('gc5',d=>{
+  const left1=R1.length-cntOwn(R1),left2=R2.length-cntOwn(R2);
+  d.innerHTML=`<div class="d4h"><div><b>ตู้สุ่มของสะสม</b><span>มี ${coins} เหรียญ · สุ่มแล้ว ${ST.pulls} ครั้ง</span></div><button class="sm" data-x>ปิด</button></div>
+  <p>หายาก ★ เหลือ ${left1}/${R1.length} · สุดหายาก 👑 เหลือ ${left2}/${R2.length}<br><small>สุ่มไม่ได้ของหายากติดกัน 10 ครั้ง รอบที่ 10 ได้แน่นอน (ตอนนี้สะสม ${ST.pity}/10)</small></p>
+  <div class="brow"><button class="sm" data-p1>สุ่ม 1 ครั้ง · ${COST}</button><button class="sm" data-p10>สุ่ม 10 ครั้ง · ${COST*9}</button></div>
+  ${res?`<div class="gcs">${res.map(r=>r.kind?`<div class="gcard r${r.kind}">${thumb(r.k,r.i)}<b>${ITEMS[r.k][r.i].n}</b>${RN[r.kind]}</div>`:`<div class="gcard"><div style="font-size:34px;line-height:96px">💰</div><b>+${r.back} เหรียญ</b>รางวัลปลอบใจ</div>`).join('')}</div>`:''}`;
+  d.querySelector('[data-x]').onclick=()=>d.close();
+  d.querySelector('[data-p1]').onclick=()=>doPull(1);
+  d.querySelector('[data-p10]').onclick=()=>doPull(10);
+ });
+}
+function openGacha(){renderGacha(null)}
+
+/* ---------- เหรียญตรา ---------- */
+const styleN=()=>Object.keys(ST.styles).length,palN=()=>(store.pal||[]).length;
+const BD=[
+ {id:'first',n:'เปิดร้านวันแรก',e:'🎀',d:'ส่งชุดให้ลูกค้า 1 ครั้ง',g:()=>ST.orders,t:1,r:20},
+ {id:'o10',n:'ลูกค้าประจำ',e:'💖',d:'ส่งชุดให้ลูกค้า 10 ครั้ง',g:()=>ST.orders,t:10,r:40},
+ {id:'o50',n:'เซียนแต่งตัว',e:'👑',d:'ส่งชุดให้ลูกค้า 50 ครั้ง',g:()=>ST.orders,t:50,r:120},
+ {id:'s3',n:'สามดาวแรก',e:'⭐',d:'ได้สามดาว 1 ครั้ง',g:()=>ST.three,t:1,r:30},
+ {id:'s10',n:'ดาวเต็มท้องฟ้า',e:'🌠',d:'ได้สามดาว 10 ครั้ง',g:()=>ST.three,t:10,r:100},
+ {id:'p100',n:'เป๊ะ 100',e:'💯',d:'ได้คะแนนเต็ม 100',g:()=>ST.perfect,t:1,r:60},
+ {id:'duo1',n:'คู่ซี้',e:'👭',d:'ส่งคู่เพื่อนเข้าประกวด 1 ครั้ง',g:()=>ST.duo,t:1,r:30},
+ {id:'duo90',n:'คู่หูในฝัน',e:'💞',d:'ได้ความเข้ากันตั้งแต่ 90',g:()=>ST.duoBest,t:90,r:80},
+ {id:'duo10',n:'เพื่อนแท้',e:'🤝',d:'ส่งคู่เพื่อน 10 ครั้ง',g:()=>ST.duo,t:10,r:100},
+ {id:'gc1',n:'ลองดวง',e:'🎰',d:'สุ่มตู้สุ่ม 1 ครั้ง',g:()=>ST.pulls,t:1,r:20},
+ {id:'gc20',n:'ขาประจำตู้สุ่ม',e:'🎁',d:'สุ่มตู้สุ่ม 20 ครั้ง',g:()=>ST.pulls,t:20,r:80},
+ {id:'col10',n:'นักสะสม',e:'🧸',d:'ปลดล็อกของหายาก 10 ชิ้น',g:()=>cntOwn(R1),t:10,r:100},
+ {id:'sr1',n:'ของสุดหายาก',e:'💎',d:'มีของสุดหายาก 1 ชิ้น',g:()=>cntOwn(R2),t:1,r:100},
+ {id:'sty5',n:'เซียนหลายสไตล์',e:'🎨',d:'แต่งชุดส่งลูกค้าครบ 5 สไตล์ (สไตล์ละ 3 ชิ้น)',g:styleN,t:5,r:60},
+ {id:'sty9',n:'ครบทุกสไตล์',e:'🌈',d:'แต่งชุดส่งลูกค้าครบ 9 สไตล์',g:styleN,t:9,r:150,sr:1},
+ {id:'pal',n:'ราชินีสีพิเศษ',e:'🪩',d:'ปลดล็อกสีพิเศษครบ 4 สี',g:palN,t:4,r:100},
+ {id:'rich',n:'เศรษฐีตุ๊กตา',e:'💰',d:'มีเหรียญถึง 1,000',g:()=>ST.peak,t:1000,r:0},
+ {id:'rw1',n:'ดาวรันเวย์',e:'🌟',d:'ชนะรันเวย์ 1 ครั้ง',g:()=>ST.runway,t:1,r:50},
+ {id:'rw10',n:'แชมป์รันเวย์',e:'🏆',d:'ชนะรันเวย์ 10 ครั้ง',g:()=>ST.runway,t:10,r:200,sr:1}
+];
+function check(){
+ ST.peak=Math.max(ST.peak||0,coins);
+ BD.forEach(b=>{
+  if(store.bd[b.id]||b.g()<b.t)return;
+  store.bd[b.id]=1;coins+=b.r;let extra='';
+  if(b.sr){const p=R2.filter(([k,i])=>!owned(k,i));if(p.length){const[k,i]=p[Math.floor(Math.random()*p.length)];grant(k,i);extra=` + ${ITEMS[k][i].n}`}}
+  save();showCoins();say(`ได้เหรียญตรา ${b.e} ${b.n}${b.r?` +${b.r} เหรียญ`:''}${extra}`)});
+ save();
+}
+function openBadges(){
+ sf(check);
+ dlg('bd5',d=>{
+  const got=BD.filter(b=>store.bd[b.id]).length;
+  d.innerHTML=`<div class="d4h"><div><b>เหรียญตรา</b><span>ได้แล้ว ${got}/${BD.length}</span></div><button class="sm" data-x>ปิด</button></div>
+  <div class="bdg">${BD.map(b=>{const v=Math.min(b.g(),b.t),on=!!store.bd[b.id];return`<div class="bd${on?'':' off'}"><div class="be">${b.e}</div><b>${b.n}</b>${b.d}<div class="bar"><i style="width:${Math.round(v/b.t*100)}%"></i></div>${on?'ได้แล้ว':`${v.toLocaleString()}/${b.t.toLocaleString()}`}${b.r?` · +${b.r}`:''}${b.sr?' · +ของสุดหายาก':''}</div>`}).join('')}</div>`;
+  d.querySelector('[data-x]').onclick=()=>d.close();
+ });
+}
+
+/* ---------- ดักผลการส่งชุดในโหมดหลัก ---------- */
+const _j=window.judge;
+if(typeof _j==='function')window.judge=function(){
+ const was=done;
+ const W=Object.keys(sel).filter(k=>sel[k]>=0&&ITEMS[k]&&ITEMS[k][sel[k]]).map(k=>ITEMS[k][sel[k]]),tg={};
+ W.forEach(it=>it.t.forEach(t=>tg[t]=(tg[t]||0)+1));
+ const r=_j.apply(this,arguments);
+ if(!was&&done){
+  ST.orders++;
+  Object.keys(tg).forEach(t=>{if(tg[t]>=3&&TAG[t])ST.styles[t]=1});
+  const res=Q('#result'),stars=(((res&&res.querySelector('.stars'))||{}).textContent||'').split('★').length-1;
+  const m=(((res&&res.querySelector('h2'))||{}).textContent||'').match(/(\d+)\s*\/\s*100/),score=m?+m[1]:0;
+  if(stars>=3)ST.three++;if(score>=100)ST.perfect++;
+  save();sf(check);
+ }
+ return r;
+};
+/* ---------- ศูนย์กลางเหตุการณ์จากโหมดอื่น ---------- */
+window.__ev=function(name,d){
+ d=d||{};
+ if(name==='duo'){ST.duo++;ST.duoBest=Math.max(ST.duoBest,d.score||0)}
+ else if(name==='runway'){if(d.win)ST.runway++;ST.runwayBest=Math.max(ST.runwayBest,d.score||0)}
+ save();sf(check);
+};
+
+/* ---------- ปุ่ม ---------- */
+const row=Q('#tools2');
+if(row&&!Q('#gc5b')){
+ row.insertAdjacentHTML('beforeend','<button class="sm" id="gc5b">ตู้สุ่ม</button><button class="sm" id="bd5b">เหรียญตรา</button>');
+ Q('#gc5b').onclick=openGacha;Q('#bd5b').onclick=openBadges;
+}
+sf(check);sf(()=>refresh());
+})();
+</script>
+
+<style>
+/* ================= รันเวย์โชว์ ================= */
+body.rw .order,body.rw #go,body.rw #result,body.rw #accbar,body.rw #qline4,body.rw #tools2,body.rw #fp5,body.rw .scn,body.rw .promptbox{display:none!important}
+.rwp{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:10px 12px;margin:0 0 8px}
+.rwp[hidden]{display:none}
+.rwp h3{margin:0;font-size:16px}
+.rwp .dd{margin:2px 0 6px;font-size:13px;color:var(--mute)}
+.rwp .jch{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.rwp .jc{font-size:12px;padding:2px 8px;border-radius:12px;background:color-mix(in srgb,var(--accent) 12%,var(--surface));border:1px solid var(--line)}
+.rwp .go2{width:100%;padding:9px;border-radius:16px;border:0;background:var(--btn);color:var(--btnink);font:inherit;font-size:16px;font-weight:700;cursor:pointer;margin-top:6px}
+.rwp .rwt{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+.rwp .rwt td,.rwp .rwt th{padding:3px 4px;text-align:center;border-bottom:1px solid var(--line)}
+.rwp .rwt td:first-child{text-align:left}
+.rwp .rwt tr.me{background:color-mix(in srgb,var(--accent) 14%,var(--surface));font-weight:700}
+.rwp .rwt svg{width:34px;height:28px;vertical-align:middle;margin-right:4px}
+.rwp .cm{font-size:12.5px;margin:2px 0;color:var(--ink)}
+.rwp .rk1{font-size:18px}
+</style>
+<script>
+(function(){
+if(window.__runwayPack||!window.__modes||!window.__duoH)return;window.__runwayPack=true;
+const Q=s=>document.querySelector(s);
+const sf=f=>{try{return f()}catch(e){console.warn('runway',e)}};
+const say=m=>{(window.__sc5&&window.__sc5.t5?window.__sc5.t5:toast)(m)};
+const H=window.__duoH,M=window.__modes;
+const nowLocked=(k,i)=>window.__lk&&window.__lk.isLocked(k,i);
+
+const JUDGES=[
+ {n:'ครูแพร',e:'🧐',like:['glam','trad','minimal'],hate:'cool'},
+ {n:'พี่เจ',e:'😎',like:['cool','retro','fresh'],hate:'trad'},
+ {n:'น้องมิ้นท์',e:'🥰',like:['cute','fantasy','school'],hate:'minimal'}
+].map(j=>({...j,like:j.like.filter(x=>TAG[x]),hate:TAG[j.hate]?j.hate:null}));
+const THEMES_RW=[['cute'],['cool'],['glam'],['retro'],['minimal'],['school'],['fantasy'],['trad'],['cute','glam'],['cool','retro'],['fantasy','glam'],['school','cute']]
+ .filter(a=>a.every(x=>TAG[x]));
+const themeName=a=>a.map(x=>TAG[x]).join(' + ');
+const RNAME=['มายา','คิตตี้','โซเฟีย','เจนนี่','ลูน่า','ฟ้าใส','โรซี่','อลิส','พิมพ์','นีน่า'];
+const pickOf=a=>a[Math.floor(Math.random()*a.length)];
+const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+/* ---------- ให้คะแนน ---------- */
+function judgeOne(j,o,theme){
+ const W=H.worn(o),cnt=tags=>W.filter(w=>w.it.t.some(x=>tags.includes(x))).length;
+ const th=H.clamp(cnt(theme)/4);
+ const taste=H.clamp(cnt(j.like)/4-(j.hate?.15*cnt([j.hate]):0));
+ const cs=[...H.bodyCols(o)].filter(c=>c.s>.2&&c.l>.15&&c.l<.9);
+ const sp=H.spread(cs.map(c=>c.h)),harm=cs.length<2?.85:H.clamp(1-Math.max(0,sp-70)/120);
+ const ok=H.complete(o)?1:.6;
+ const score=Math.round(100*(.5*th+.3*taste+.2*harm)*ok);
+ let cm='ปังมาก! ครบทุกอย่าง';
+ if(!H.complete(o))cm='ชุดยังไม่ครบ (ผม + ชุด + รองเท้า)';
+ else{const m=Math.min(th,taste,harm);
+  if(m<.6)cm=m===th?'ยังไม่ค่อยเข้าธีมของรอบนี้':m===taste?`ไม่ค่อยถูกใจ${j.n}เท่าไหร่`:'โทนสีขัดกันนิดหน่อย';
+  else if(score<85)cm='ดีเลย เพิ่มอีกนิดก็เป๊ะ'}
+ return{score,cm};
+}
+function judgeAll(o,theme){return JUDGES.map(j=>judgeOne(j,o,theme))}
+const avg=a=>a.reduce((s,x)=>s+x,0)/a.length;
+
+/* ---------- สร้างชุดคู่แข่ง ---------- */
+function mkRival(theme,skill){
+ const d=H.mkDoll({skin:Math.floor(Math.random()*6),eye:Math.floor(Math.random()*2),iris:Math.floor(Math.random()*4)},0,0);
+ const P=window.__p4,s0=sel,c0=col,av=THEMES[ti].avoid;
+ try{
+  sel=d.sel;col=d.col;THEMES[ti].avoid=[];
+  if(P&&P.styleOutfit)P.styleOutfit(theme[0],theme[1]||null,-1,new Set(['top','bottom','dress','shoes','acc','ear','neck','bag']));
+ }catch(e){console.warn(e)}finally{THEMES[ti].avoid=av;sel=s0;col=c0}
+ const ok=(k,i)=>!nowLocked(k,i);
+ const hairs=ITEMS.hair.map((it,i)=>i).filter(i=>ok('hair',i)&&ITEMS.hair[i].t.some(x=>theme.includes(x)));
+ const hp=hairs.length?hairs:ITEMS.hair.map((_,i)=>i).filter(i=>ok('hair',i));
+ d.sel.hair=pickOf(hp);d.col.hair=Math.floor(Math.random()*(ITEMS.hair[d.sel.hair]._b||ITEMS.hair[d.sel.hair].v.length));
+ ['top','bottom','dress','shoes','acc','neck','bag'].forEach(k=>{
+  if(d.sel[k]>=0&&Math.random()>skill){const L=ITEMS[k].map((_,i)=>i).filter(i=>ok(k,i));d.sel[k]=pickOf(L);d.col[k]=0}});
+ if(d.sel.dress>=0){d.sel.top=-1;d.sel.bottom=-1}
+ if(d.sel.shoes<0){d.sel.shoes=pickOf(ITEMS.shoes.map((_,i)=>i).filter(i=>ok('shoes',i)))}
+ return d;
+}
+
+/* ---------- สถานะ ---------- */
+const RW={on:false,st:'idle',round:0,themes:[],rivals:[],me:null,saved:null,pts:null,hist:[],lastRes:null};
+window.__rw=RW;
+const portrait=o=>`<svg viewBox="40 18 120 100" aria-hidden="true">${figure(o.sel,o.look,'n',o.col,true,'')}</svg>`;
+const STB='radial-gradient(ellipse 60% 40% at 50% 0%,rgba(255,255,255,.65),transparent 70%),radial-gradient(ellipse 70% 30% at 50% 100%,rgba(255,79,163,.45),transparent 75%),linear-gradient(#2a1748,#5b2a74)';
+function setStage(on){const st=Q('.stage');if(st){if(on)st.style.background=STB;else st.style.background=''}}
+
+function startShow(){
+ const lv=Math.min(10,(store.st&&store.st.runway)||0),base=Math.min(.8,.3+.05*lv);
+ RW.themes=shuf(THEMES_RW).slice(0,3);
+ const names=shuf(RNAME).slice(0,3);
+ RW.rivals=names.map((n,i)=>({n,skill:Math.max(.15,Math.min(.95,base+(i-1)*.1)),pts:0,last:null,outfit:null}));
+ RW.round=0;RW.hist=[];RW.pts={me:0};RW.lastRes=null;RW.st='dress';done=false;
+ if(!RW.me)RW.me=H.mkDoll({skin:1,eye:0,iris:0},0,0);
+ sel=RW.me.sel;col=RW.me.col;look=RW.me.look;
+ refresh();drawRw();
+}
+function submitRound(){
+ RW.me.sel=sel;RW.me.col=col;RW.me.look=look;
+ const th=RW.themes[RW.round];
+ if(!H.complete(RW.me)){say('แต่งให้ครบก่อน (ผม + ชุด + รองเท้า) แล้วค่อยเดินแบบนะ');return}
+ RW.rivals.forEach(r=>{r.outfit=mkRival(th,r.skill)});
+ const mine=judgeAll(RW.me,th),res=[{me:true,n:'คุณ',o:RW.me,j:mine,a:avg(mine.map(x=>x.score))}];
+ RW.rivals.forEach(r=>{const j=judgeAll(r.outfit,th);res.push({n:r.n,o:r.outfit,j,a:avg(j.map(x=>x.score))})});
+ RW.pts.me+=res[0].a;RW.rivals.forEach((r,i)=>r.pts+=res[i+1].a);
+ res.sort((x,y)=>y.a-x.a);RW.lastRes=res;RW.st='result';done=true;
+ const f=Q('#fig');
+ if(f&&f.animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches)f.animate([{transform:'translateX(-120%) scale(.9)',opacity:.2},{transform:'translateX(0)',opacity:1}],{duration:1000,easing:'cubic-bezier(.2,.8,.3,1)'});
+ drawRw();
+}
+function nextRound(){
+ RW.round++;
+ if(RW.round>=3){finish();return}
+ RW.st='dress';done=false;RW.lastRes=null;sel=RW.me.sel;col=RW.me.col;look=RW.me.look;refresh();drawRw();
+}
+function finish(){
+ const all=[{me:true,n:'คุณ',p:RW.pts.me/3,o:RW.me},...RW.rivals.map(r=>({n:r.n,p:r.pts/3,o:r.outfit}))].sort((a,b)=>b.p-a.p);
+ const rank=all.findIndex(x=>x.me)+1,prize=[0,120,60,30,10][rank];
+ coins+=prize;save();const c=Q('#coins');if(c)c.textContent='เหรียญ '+coins;
+ const total=Math.round(all.find(x=>x.me).p);
+ if(window.__ev)sf(()=>window.__ev('runway',{win:rank===1,score:total}));
+ RW.final={all,rank,prize,total};RW.st='final';drawRw();
+}
+function endShow(){RW.st='idle';RW.final=null;done=false;sel=RW.me.sel;col=RW.me.col;look=RW.me.look;refresh();drawRw()}
+
+/* ---------- UI ---------- */
+function ranks(res){return res.map((r,i)=>`<tr class="${r.me?'me':''}"><td><span class="rk1">${['🥇','🥈','🥉','4️⃣'][i]}</span>${portrait(r.o)}${r.n}</td>${r.j.map(x=>`<td>${x.score}</td>`).join('')}<td><b>${Math.round(r.a)}</b></td></tr>`).join('')}
+function drawRw(){
+ const p=Q('#rwp');if(!p)return;p.hidden=!RW.on;if(!RW.on)return;
+ const best=(store.st&&store.st.runwayBest)||0,wins=(store.st&&store.st.runway)||0;
+ const head=`<tr><th></th>${JUDGES.map(j=>`<th>${j.e}</th>`).join('')}<th>รวม</th></tr>`;
+ const jchips=JUDGES.map(j=>`<span class="jc">${j.e} ${j.n} ชอบ ${j.like.map(x=>TAG[x]).join(' ')}</span>`).join('');
+ if(RW.st==='idle'){
+  p.innerHTML=`<h3>รันเวย์โชว์ 🌟</h3><p class="dd">แต่งชุดตามธีม 3 รอบ ให้กรรมการ 3 คนให้คะแนน แข่งกับผู้เข้าแข่งขัน 3 คน ที่ 1 ได้ 120 เหรียญ</p><div class="jch">${jchips}</div>
+  <p class="dd">ชนะแล้ว ${wins} ครั้ง · คะแนนสูงสุด ${best}</p><button class="go2" id="rwGo">เริ่มโชว์</button>`;
+  Q('#rwGo').onclick=startShow;
+ }else if(RW.st==='dress'){
+  const th=RW.themes[RW.round];
+  p.innerHTML=`<h3>รอบ ${RW.round+1}/3 · ธีม ${themeName(th)}</h3><p class="dd">แต่งให้เข้าธีม (อย่างน้อย 4 ชิ้นที่ตรงสไตล์) โทนสีกลมกลืน และถูกใจกรรมการ</p><div class="jch">${jchips}</div>
+  <button class="go2" id="rwWalk">เดินแบบ!</button><div class="jch"><button class="sm" id="rwQuit">ออกจากโชว์</button></div>`;
+  Q('#rwWalk').onclick=submitRound;Q('#rwQuit').onclick=()=>{RW.st='idle';done=false;drawRw()};
+ }else if(RW.st==='result'){
+  const th=RW.themes[RW.round],mi=RW.lastRes.find(x=>x.me);
+  p.innerHTML=`<h3>ผลรอบ ${RW.round+1}/3 · ${themeName(th)}</h3>
+  <table class="rwt">${head}${ranks(RW.lastRes)}</table>
+  ${mi.j.map((x,i)=>`<p class="cm">${JUDGES[i].e} ${JUDGES[i].n}: ${x.cm}</p>`).join('')}
+  <button class="go2" id="rwNext">${RW.round>=2?'ดูผลสุดท้าย':'รอบถัดไป'}</button>`;
+  Q('#rwNext').onclick=nextRound;
+ }else{
+  const F=RW.final;
+  p.innerHTML=`<h3>${F.rank===1?'🏆 ชนะเลิศรันเวย์!':'ผลรันเวย์โชว์'}</h3>
+  <table class="rwt"><tr><th></th><th>คะแนนเฉลี่ย</th></tr>${F.all.map((r,i)=>`<tr class="${r.me?'me':''}"><td><span class="rk1">${['🥇','🥈','🥉','4️⃣'][i]}</span>${portrait(r.o)}${r.n}</td><td>${Math.round(r.p)}</td></tr>`).join('')}</table>
+  <p class="cm"><b>${F.rank===1?'อันดับ 1':'อันดับ '+F.rank}</b> · ได้เหรียญ +${F.prize}</p>
+  <button class="go2" id="rwAgain">โชว์อีกครั้ง</button>`;
+  Q('#rwAgain').onclick=()=>{endShow();startShow()};
+ }
+}
+const pp=document.createElement('section');pp.className='rwp';pp.id='rwp';pp.hidden=true;
+(Q('#duop')||Q('#tools2')||Q('.mode')).insertAdjacentElement('beforebegin',pp);
+M.reg('runway','รันเวย์',function on(){
+ RW.saved={sel,col,look,tab,mode,done,ti};
+ RW.on=true;mode='wear';document.body.classList.add('rw');
+ if(!RW.me)RW.me=H.mkDoll({skin:1,eye:0,iris:0},0,0);
+ sel=RW.me.sel;col=RW.me.col;look=RW.me.look;done=RW.st==='result';
+ setStage(true);sf(drawMode);refresh();drawRw();
+},function off(){
+ RW.me.sel=sel;RW.me.col=col;RW.me.look=look;RW.on=false;
+ const s=RW.saved;if(s){sel=s.sel;col=s.col;look=s.look;tab=s.tab;mode=s.mode;done=s.done;ti=s.ti}
+ document.body.classList.remove('rw');setStage(false);Q('#rwp').hidden=true;
+ sf(drawMode);sf(drawOrder);refresh();
+});
+})();
+</script>
+
 </body>
 </html>

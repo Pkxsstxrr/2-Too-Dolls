@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>2 too dolls</title>
-<meta name="app-version" content="1.0.26">
+<meta name="app-version" content="1.0.29">
 <meta name="theme-color" content="#ff4fa3">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1054,9 +1054,9 @@ function drawSet(){
  let txt;
  if(s.n<2)txt='สไตล์เดียวกัน 4 ชิ้น = โบนัสเหรียญ';
  else if(s.bad)txt=`เซ็ต${nm} ${s.n}/5 · ลูกค้าเลี่ยง`;
- else if(s.n>=5)txt=`เซ็ต${nm} 5/5 · ×2`;
- else if(s.n===4)txt=`เซ็ต${nm} 4/5 · ×1.5`;
- else txt=`เซ็ต${nm} ${s.n}/5 · อีก ${4-s.n} ชิ้น ×1.5`;
+ else if(s.n>=5)txt=`เซ็ต${nm} 5/5 · +3 เหรียญ`;
+ else if(s.n===4)txt=`เซ็ต${nm} 4/5 · +2 เหรียญ`;
+ else txt=`เซ็ต${nm} ${s.n}/5 · อีก ${4-s.n} ชิ้น +2 เหรียญ`;
  el.className='setbar'+(s.mult>1?' hot':'');
  el.innerHTML=`<span class="pips" aria-hidden="true">${[0,1,2,3,4].map(i=>`<i class="${i<s.n?'on':''}"></i>`).join('')}</span><span>${txt}</span>`;
 }
@@ -1159,11 +1159,11 @@ function judge(){
  const r=$('#result');r.hidden=false;
  if(filled<3){r.innerHTML='<p style="margin:0">เลือกอย่างน้อย 3 ชิ้นก่อนส่งชุดนะ</p>';showResult();return}
  done=true;$('#go').disabled=true;
- const s=setInfo(),base=Math.round(tot/10),gain=Math.round(base*s.mult);
+ const s=setInfo(),base=Math.round(tot/10),sb=s.mult>=2?3:s.mult>1?2:0,gain=base+sb;
  const st=tot>=80?3:tot>=50?2:tot>=25?1:0;coins+=gain;save();
  mood=tot>=80?'h':tot>=50?'n':'s';drawStage();pop();
  const q=t.r[tot>=80?0:tot>=50?1:2];
- const bonus=s.mult>1?`<p class="bonus">โบนัสเซ็ต${TAG[s.tag]} ${s.n} ชิ้น · เหรียญ ×${s.mult} (${base} → ${gain})</p>`:'';
+ const bonus=s.mult>1?`<p class="bonus">โบนัสเซ็ต${TAG[s.tag]} ${s.n} ชิ้น · เหรียญ +${sb} (${base} → ${gain})</p>`:'';
  r.innerHTML=`<h2><span class="stars">${'★'.repeat(st)+'☆'.repeat(3-st)}</span> ${tot}/100</h2>
  <p class="q">“${q}” <i>— ${t.name}</i></p>${bonus}
  <ul class="rows">${rows.map(x=>`<li><span>${x.l}: ${x.name}</span><span class="v ${x.c}">${x.v}</span></li>`).join('')}</ul>
@@ -2618,20 +2618,20 @@ const REQS=[
  ...['ชมพู','ดำ','ขาว','ฟ้า','แดง','ทอง','ม่วง','เขียว'].map(c=>({txt:`ขอมีสี${c}สักชิ้น`,ok:()=>worn().some(x=>{const v=x.it.v&&x.it.v[x.c];return !!v&&String(v[0]).includes(c)})}))];
 let req=null;
 const newReq=()=>{let r;do{r=pick(REQS)}while(r===req);req=r};
-const reqChip=()=>{if(!req)return'';const ok=!!SAFE(req.ok);return `<span class="chip req${ok?' ok':''}" id="reqChip">${ok?'✓':'★'} คำขอพิเศษ: ${esc(req.txt)} (+8)</span>`};
+const reqChip=()=>{if(!req)return'';const ok=!!SAFE(req.ok);return `<span class="chip req${ok?' ok':''}" id="reqChip">${ok?'✓':'★'} คำขอพิเศษ: ${esc(req.txt)} (+3)</span>`};
 
 /* ---------- โบนัสเครื่องประดับ ---------- */
 const EXTRA=['outer','legs','ear','eyew','neck','bag','hand','wing'];
 function accScore(){
  const t=THEMES[ti];let p=0,good=0,bad=0;
  EXTRA.forEach(k=>{if(!has(k)||SK().includes(k))return;const it=ITEMS[k][sel[k]];
-  if(it.t.some(x=>(t.avoid||[]).includes(x))){bad++;p-=2}else if(it.t.some(x=>(t.want||[]).includes(x))){good++;p+=3}});
- return{p:Math.max(0,Math.min(15,p)),good,bad};
+  if(it.t.some(x=>(t.avoid||[]).includes(x))){bad++;p-=1}else if(it.t.some(x=>(t.want||[]).includes(x))){good++;p+=1}});
+ return{p:Math.max(0,Math.min(3,p)),good,bad};
 }
 function drawAcc(){
  const el=q('#accbar');if(!el)return;const a=accScore();
  el.className='accbar'+(a.p>0?' hot':'');
- el.textContent=a.good||a.bad?`ของแต่งตรงธีม ${a.good}${a.bad?` · ไม่เข้า ${a.bad}`:''} → +${a.p}`:'ของแต่งตรงธีม = เหรียญเพิ่ม (สูงสุด +15)';
+ el.textContent=a.good||a.bad?`ของแต่งตรงธีม ${a.good}${a.bad?` · ไม่เข้า ${a.bad}`:''} → +${a.p}`:'ของแต่งตรงธีม = เหรียญเพิ่ม (สูงสุด +3)';
 }
 
 /* ---------- ระดับร้าน ---------- */
@@ -2705,7 +2705,7 @@ function entrySel(e){
 function entryFig(e){return SAFE(()=>{
  const[s,c]=entrySel(e),L={...look,...(e.look||{})};
  const sy=typeof TALL!=='undefined'&&TALL[L.height]?TALL[L.height][1]:1;
- return{vb:`34 ${(14-(1.12-sy)*201).toFixed(1)} 132 344`,inner:figure(s,L,'h',c,true,e.hair)};
+ return{vb:`34 ${(14-(1.12-sy)*201).toFixed(1)} 132 344`,inner:figure(s,L,'h',c,true,/^#[0-9a-f]{3,8}$/i.test(e.hair)?e.hair:'#2b2233')};
 })}
 function openAlbum(){
  let d=q('#alb');
@@ -2714,8 +2714,8 @@ function openAlbum(){
 }
 function drawAlbum(){
  const d=q('#alb'),A=store.album||[];
- d.innerHTML=`<div class="alh"><div><b>อัลบั้มลุค</b><span>${A.length} ลุค · บริการลูกค้าแล้ว ${store.jobs||0} คน · 3 ดาวติดกันสูงสุด ${store.bestStreak||0} ครั้ง</span></div><button class="sm" id="albX">ปิด</button></div>`+
- (A.length?`<div class="alg">${A.map((e,i)=>{const f=entryFig(e);return `<div class="alc"><div class="ath">${e.sc?SAFE(()=>sceneSvg(e.sc))||'':''}${f?`<svg viewBox="${f.vb}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${f.inner}</svg>`:''}</div><div class="aln"><b>${esc(e.who)}</b> <span class="stars">${'★'.repeat(e.stars||0)}</span><br><small>${esc(e.place)} · ${e.score??'-'}/100</small></div><div class="alb"><button class="sm" data-w="${i}">ใส่ชุดนี้</button><button class="sm" data-p="${i}">รูป</button><button class="sm" data-x="${i}">ลบ</button></div></div>`}).join('')}</div>`
+ d.innerHTML=`<div class="alh"><div><b>อัลบั้มลุค</b><span>${A.length} ลุค · บริการลูกค้าแล้ว ${+store.jobs||0} คน · 3 ดาวติดกันสูงสุด ${+store.bestStreak||0} ครั้ง</span></div><button class="sm" id="albX">ปิด</button></div>`+
+ (A.length?`<div class="alg">${A.map((e,i)=>{const f=entryFig(e);return `<div class="alc"><div class="ath">${e.sc?SAFE(()=>sceneSvg(e.sc))||'':''}${f?`<svg viewBox="${f.vb}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${f.inner}</svg>`:''}</div><div class="aln"><b>${esc(e.who)}</b> <span class="stars">${'★'.repeat(e.stars||0)}</span><br><small>${esc(e.place)} · ${esc(e.score??'-')}/100</small></div><div class="alb"><button class="sm" data-w="${i}">ใส่ชุดนี้</button><button class="sm" data-p="${i}">รูป</button><button class="sm" data-x="${i}">ลบ</button></div></div>`}).join('')}</div>`
  :'<p class="ale">ยังไม่มีลุคในอัลบั้ม ได้ 3 ดาวเมื่อไหร่ ลุคจะถูกเก็บให้อัตโนมัติ</p>');
  q('#albX').onclick=()=>d.close();
  d.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{
@@ -2732,16 +2732,16 @@ function afterJudge(){
  const r=q('#result'),nb=q('#next');if(!r||!nb)return;
  const stars=(((r.querySelector('.stars')||{}).textContent)||'').split('★').length-1;
  const score=+((((r.querySelector('h2')||{}).textContent||'').match(/(\d+)\s*\/\s*100/)||[])[1]||0);
- const a=accScore(),rq=req,rqOk=!!(rq&&SAFE(rq.ok)),rqC=rqOk?8:0,lv0=lvOf(store.jobs||0);
+ const a=accScore(),rq=req,rqOk=!!(rq&&SAFE(rq.ok)),rqC=rqOk?3:0,lv0=lvOf(store.jobs||0);
  store.jobs=(store.jobs||0)+1;
  store.streak=stars===3?(store.streak||0)+1:0;
  store.bestStreak=Math.max(store.bestStreak||0,store.streak);
- const stC=store.streak>=2?Math.min(store.streak,5)*2:0,extra=a.p+rqC+stC;
+ const stC=store.streak>=2?Math.min(store.streak-1,3):0,extra=a.p+rqC+stC;
  coins+=extra;
  const auto=stars===3;if(auto)addAlbum(stars,score);
  save();drawOrder();
  const lv1=lvOf(store.jobs);
- const rows=[[`เครื่องประดับตรงธีม ${a.good} ชิ้น${a.bad?` (ไม่เข้ากัน ${a.bad})`:''}`,`+${a.p}`],[`คำขอพิเศษ: ${esc(rq?rq.txt:'-')}`,rqOk?'+8 ✓':'ไม่สำเร็จ']];
+ const rows=[[`เครื่องประดับตรงธีม ${a.good} ชิ้น${a.bad?` (ไม่เข้ากัน ${a.bad})`:''}`,`+${a.p}`],[`คำขอพิเศษ: ${esc(rq?rq.txt:'-')}`,rqOk?'+3 ✓':'ไม่สำเร็จ']];
  if(store.streak>=2)rows.push([`3 ดาวติดกัน ${store.streak} ครั้ง`,`+${stC}`]);
  nb.insertAdjacentHTML('beforebegin',`<div class="xtra"><b>โบนัสพิเศษ +${extra} เหรียญ</b>${rows.map(([l,v])=>`<div class="row"><span>${l}</span><span>${v}</span></div>`).join('')}${lv1>lv0?`<div class="row"><b>ร้านเลื่อนระดับเป็น “${LV[lv1][1]}”!</b></div>`:''}<div class="xbtn"><button class="sm" id="toAlb">${auto?'เก็บลงอัลบั้มแล้ว ✓':'เก็บลงอัลบั้ม'}</button><button class="sm" id="snap2">บันทึกเป็นรูป</button></div></div>`);
  if(extra)nb.textContent=nb.textContent.replace(/\+(\d+)/,(m,n)=>'+'+(+n+extra));
@@ -3015,9 +3015,10 @@ function afterJudge4(){
  const r=Q('#result'),nb=Q('#next');if(!r||!nb)return;
  const W=wornList(),t=THEMES[ti],m=mixInfo(W),h=harmony(W),rows=[];let pts=0;
  const mo=t.mix&&pairOk(W,t.mix[0],t.mix[1])>0;
- if(t.mix){rows.push([`โจทย์มิกซ์ ${mixName(t.mix[0],t.mix[1])}`,mo?'+10 ✓':'ยังไม่ครบ']);if(mo)pts+=10}
- if(m&&!(mo&&m.a===t.mix[0]&&m.b===t.mix[1])||m&&!t.mix){rows.push([`มิกซ์สไตล์ ${mixName(m.a,m.b)}`,'+5']);pts+=5}
- if(h){rows.push([`โทนสี: ${h.txt}`,h.pts?`+${h.pts}`:'0']);pts+=h.pts}
+ if(t.mix){rows.push([`โจทย์มิกซ์ ${mixName(t.mix[0],t.mix[1])}`,mo?'+2 ✓':'ยังไม่ครบ']);if(mo)pts+=2}
+ if(m&&!(mo&&m.a===t.mix[0]&&m.b===t.mix[1])||m&&!t.mix){rows.push([`มิกซ์สไตล์ ${mixName(m.a,m.b)}`,'+1']);pts+=1}
+ if(h){const hp=h.pts>=6?2:h.pts>=3?1:0;rows.push([`โทนสี: ${h.txt}`,hp?`+${hp}`:'0']);pts+=hp}
+ if(pts>3){rows.push(['โทนสี + มิกซ์ รวมสูงสุด','+3']);pts=3}
  const want=(t.want||[]),avoid=t.avoid||[],wl=want.map(x=>TAG[x]).join('/');
  let tip='';
  const bad=W.find(x=>x.it.t.some(y=>avoid.includes(y)));
@@ -4140,22 +4141,83 @@ function pullOnce(){
  if(kind){const pool=kind===2?p2:p1,[k,i]=pool[Math.floor(Math.random()*pool.length)];grant(k,i);ST.pity=0;return{k,i,kind}}
  const back=12+Math.floor(Math.random()*19);coins+=back;return{back,kind:0};
 }
+let gBusy=false,gTok=0,gTab='pull',gFil=2,gT=[];
+const gClear=()=>{gT.forEach(clearTimeout);gT=[]};
+const gReduce=()=>{try{return matchMedia('(prefers-reduced-motion:reduce)').matches}catch(e){return false}};
 function doPull(n){
+ if(gBusy)return;
  const cost=COST*n-(n===10?40:0);
  if(coins<cost){say(`ต้องใช้ ${cost} เหรียญ ตอนนี้มี ${coins} เหรียญ`);return}
  coins-=cost;const res=[];for(let j=0;j<n;j++){res.push(pullOnce());ST.pulls++}
- save();showCoins();sf(check);sf(()=>refresh());renderGacha(res);
+ save();showCoins();sf(check);sf(()=>refresh());renderGacha(res,true);
 }
-function renderGacha(res){
+const CPAL=['#ff7ab8','#ffd34d','#7ac8ff','#8fe3b6','#c58bff','#ffb36b'];
+const capSvg=(x,y,r,c)=>`<g><path d="M${x-r} ${y}A${r} ${r} 0 0 1 ${x+r} ${y}Z" fill="${c}"/><path d="M${x-r} ${y}A${r} ${r} 0 0 0 ${x+r} ${y}Z" fill="#fff"/><circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#2b1236" stroke-width="2.4"/><path d="M${x-r} ${y}H${x+r}" stroke="#2b1236" stroke-width="2.4"/></g>`;
+const GMSVG=`<svg class="gmsvg" viewBox="0 0 200 232" aria-hidden="true">
+ <ellipse cx="100" cy="226" rx="72" ry="6" fill="#2b123622"/>
+ <circle cx="100" cy="86" r="74" fill="#ffffff88" stroke="#2b1236" stroke-width="4"/>
+ <g class="gcaps">${[[64,104,17,0],[100,118,17,1],[136,102,16,2],[84,72,16,3],[120,70,15,4],[70,136,14,5],[130,132,14,3],[100,88,16,0]].map(([x,y,r,c])=>capSvg(x,y,r,CPAL[c])).join('')}</g>
+ <path d="M50 54Q68 26 104 20" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none" opacity=".9"/>
+ <rect x="30" y="150" width="140" height="72" rx="22" fill="#ff7ab8" stroke="#2b1236" stroke-width="4"/>
+ <rect x="42" y="158" width="116" height="12" rx="6" fill="#ffffff66"/>
+ <circle class="gknob" cx="100" cy="182" r="17" fill="#ffd34d" stroke="#2b1236" stroke-width="4"/>
+ <text x="100" y="189" text-anchor="middle" font-size="20" font-weight="700" fill="#fff" stroke="#2b1236" stroke-width="1.3" paint-order="stroke">★</text>
+ <rect x="68" y="198" width="64" height="22" rx="11" fill="#2b1236"/>
+</svg>`;
+const gcard=(r,idx)=>r.kind?`<div class="gcard r${r.kind}" style="--d:${idx*120}ms">${thumb(r.k,r.i)}<b>${ITEMS[r.k][r.i].n}</b>${RN[r.kind]}</div>`:`<div class="gcard" style="--d:${idx*120}ms"><div style="font-size:34px;line-height:96px">💰</div><b>+${r.back} เหรียญ</b>รางวัลปลอบใจ</div>`;
+function gShowNow(d){
+ const gr=d.querySelector('#gres'),sk=d.querySelector('.gskip');
+ if(gr){gr.hidden=false;gr.classList.add('show','fast')}if(sk)sk.hidden=true;
+ const gm=d.querySelector('#gm');if(gm){gm.classList.remove('shake');const c=d.querySelector('.dcap');if(c)c.hidden=true}
+ gBusy=false;gClear();
+}
+function gPlay(d,res){
+ const my=++gTok,later=(fn,ms)=>{gT.push(setTimeout(()=>{if(my===gTok)fn()},ms))};
+ const gm=d.querySelector('#gm'),cap=d.querySelector('.dcap'),fl=d.querySelector('.gflash'),gr=d.querySelector('#gres'),sk=d.querySelector('.gskip'),bu=d.querySelector('.gburst');
+ const best=res.some(r=>r.kind===2)?2:res.some(r=>r.kind===1)?1:0;
+ cap.style.setProperty('--c',['#7ac8ff','#c06be0','#f0b429'][best]);
+ gBusy=true;sk.hidden=false;sk.onclick=()=>gShowNow(d);
+ const sh=res.length>1?900:700;
+ gm.classList.add('shake');
+ later(()=>{gm.classList.remove('shake');cap.hidden=false;cap.className='dcap in'},sh);
+ later(()=>{cap.className='dcap wig'},sh+600);
+ later(()=>{cap.className='dcap pop';bu.className='gburst on';if(best===2){fl.hidden=false;gm.classList.add('gold')}gr.hidden=false;gr.classList.add('show');try{gr.scrollIntoView({behavior:'smooth',block:'nearest'})}catch(e){}},sh+1050);
+ later(()=>{cap.hidden=true},sh+1450);
+ later(()=>gShowNow(d),sh+1450+res.length*120+650);
+}
+function renderGacha(res,play){
+ gClear();gTok++;gBusy=false;
+ if(res)gTab='pull';
  dlg('gc5',d=>{
+  if(!d._gcClose){d._gcClose=1;d.addEventListener('close',()=>{gClear();gTok++;gBusy=false})}
   const left1=R1.length-cntOwn(R1),left2=R2.length-cntOwn(R2);
-  d.innerHTML=`<div class="d4h"><div><b>ตู้สุ่มของสะสม</b><span>มี ${coins} เหรียญ · สุ่มแล้ว ${ST.pulls} ครั้ง</span></div><button class="sm" data-x>ปิด</button></div>
-  <p>หายาก ★ เหลือ ${left1}/${R1.length} · สุดหายาก 👑 เหลือ ${left2}/${R2.length}<br><small>สุ่มไม่ได้ของหายากติดกัน 10 ครั้ง รอบที่ 10 ได้แน่นอน (ตอนนี้สะสม ${ST.pity}/10)</small></p>
-  <div class="brow"><button class="sm" data-p1>สุ่ม 1 ครั้ง · ${COST}</button><button class="sm" data-p10>สุ่ม 10 ครั้ง · ${COST*9}</button></div>
-  ${res?`<div class="gcs">${res.map(r=>r.kind?`<div class="gcard r${r.kind}">${thumb(r.k,r.i)}<b>${ITEMS[r.k][r.i].n}</b>${RN[r.kind]}</div>`:`<div class="gcard"><div style="font-size:34px;line-height:96px">💰</div><b>+${r.back} เหรียญ</b>รางวัลปลอบใจ</div>`).join('')}</div>`:''}`;
+  const head=`<div class="d4h"><div><b>ตู้สุ่มของสะสม</b><span>มี ${coins} เหรียญ · สุ่มแล้ว ${ST.pulls} ครั้ง</span></div><button class="sm" data-x>ปิด</button></div>
+  <div class="gtabs"><button class="gtab${gTab==='pull'?' on':''}" data-t="pull">🎰 ตู้สุ่ม</button><button class="gtab${gTab==='col'?' on':''}" data-t="col">📖 คลังสะสม</button></div>`;
+  let body;
+  if(gTab==='col'){
+   const L=gFil===2?R2:R1;
+   body=`<div class="gtabs"><button class="gtab${gFil===2?' on':''}" data-f="2">👑 สุดหายาก ${cntOwn(R2)}/${R2.length}</button><button class="gtab${gFil===1?' on':''}" data-f="1">★ หายาก ${cntOwn(R1)}/${R1.length}</button></div>
+   <p class="gnote">${gFil===2?'ของกลุ่มนี้ไม่มีขายในร้านค้า ได้จากตู้สุ่มหรือเหรียญตราเท่านั้น':'ซื้อในร้านค้าได้ หรือสุ่มจากตู้นี้'}</p>
+   <div class="gcs gcol">${L.map(([k,i])=>{const o=owned(k,i),it=ITEMS[k][i];return `<div class="gcard r${it.rar}${o?'':' unk'}">${thumb(k,i)}<b>${o||gFil===1?it.n:'???'}</b>${o?'มีแล้ว ✓':'ยังไม่มี'}</div>`}).join('')}</div>`;
+  }else{
+   body=`<div class="gm" id="gm">${GMSVG}<div class="gburst"></div><div class="dcap" hidden></div><div class="gflash" hidden>✨ สุดหายาก! ✨</div></div>
+   <div class="gbtns">
+    <button class="gbtn g1${coins<COST?' poor':''}" data-p1><b>สุ่ม 1 ครั้ง</b><span>🪙 ${COST}</span></button>
+    <button class="gbtn g10${coins<COST*9?' poor':''}" data-p10><em>ถูกกว่า</em><b>สุ่ม 10 ครั้ง</b><span>🪙 ${COST*9}</span></button>
+   </div>
+   <div class="gpity"><div class="gbar"><i style="width:${Math.min(100,ST.pity*10)}%"></i></div><small>ลุ้นของหายาก ${ST.pity}/10 · ถึงครั้งที่ 10 ได้แน่นอน</small></div>
+   <p class="gnote">หายาก ★ เหลือ ${left1}/${R1.length} · สุดหายาก 👑 เหลือ ${left2}/${R2.length}</p>
+   <button class="sm gskip" hidden>ข้ามอนิเมชัน ⏭</button>
+   <div class="gres gcs${res&&res.length===1?' one':''}" id="gres" hidden>${res?res.map(gcard).join(''):''}</div>`;
+  }
+  d.innerHTML=head+body;
   d.querySelector('[data-x]').onclick=()=>d.close();
-  d.querySelector('[data-p1]').onclick=()=>doPull(1);
-  d.querySelector('[data-p10]').onclick=()=>doPull(10);
+  d.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{if(gBusy)return;gTab=b.dataset.t;renderGacha(null)});
+  d.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{gFil=+b.dataset.f;renderGacha(null)});
+  const p1=d.querySelector('[data-p1]'),p10=d.querySelector('[data-p10]');
+  if(p1)p1.onclick=()=>doPull(1);
+  if(p10)p10.onclick=()=>doPull(10);
+  if(res&&gTab==='pull'){if(play&&!gReduce())gPlay(d,res);else gShowNow(d)}
  });
 }
 function openGacha(){renderGacha(null)}
@@ -4381,6 +4443,8 @@ const inP=new Set();PRESETS.forEach(p=>Object.entries(p.w).forEach(([k,v])=>inP.
 const hh=s=>{let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
 const PRICE={dress:160,outer:110,top:90,bottom:90,shoes:100,acc:80,bag:80,neck:70,hand:70,ear:70,eyew:70,hair:90,wing:120,legs:60};
 const HI=['fantasy','glam','trad'],LO=['cute','school','fresh','minimal'];
+/* ของเฉพาะตู้สุ่ม 👑: ต้นฉบับ 6 ชิ้น + รายการนี้ 21 ชิ้น + ชิ้นใหม่ที่ได้แท็ก ~3% = รวมประมาณ 30 ชิ้น ไม่ขายในร้านค้า */
+const KEEP=new Set(["bottom:กระโปรงเทนนิส", "ear:ห่วงเล็กเซ็ต", "bottom:ขาสั้นกีฬาแถบข้าง", "acc:หมวกไวเซอร์", "dress:ทูพีซลายทางกระโปรงสั้นผูกโบว์", "top:เสื้อเวทมนตร์แขนยาวปักดาว", "hair:เปียหางม้าคู่ยกสูง", "hair:ผมหางม้าต่ำคู่ติดดอก", "bottom:โจงกระเบน", "bottom:ผ้าถุงชายหาดพิมพ์ลาย", "dress:จั๊มสูทยูทิลิตี้", "legs:ถุงเท้าโครเชต์ลายดอก", "dress:เดรสเสื้อยืดโอเวอร์ไซซ์", "acc:ผ้าโพกหัวลายจุด", "hair:ผมทรงบีไฮฟ์ยุค 60", "legs:ถุงน่องผูกริบบิ้นเหนือเข่า", "hair:ผมทวินบันลอนสปริง", "hair:ผมลอนสปริงคู่", "bottom:กางเกงเลลายไทย", "dress:เดรสสายผูกลายสก็อตลูกไม้", "dress:เอี๊ยมกระโปรง"]);
 /* ของที่ยังไม่มีป้ายล็อกและไม่อยู่ในลุคสำเร็จรูป: แบ่งตามชื่อชิ้น (คงที่ ไม่เปลี่ยนเมื่อมีของใหม่) ~1/3 เลเวล ~1/3 ร้านค้า ~1/3 ตู้สุ่มสุดหายาก */
 Object.keys(ITEMS).forEach(k=>ITEMS[k].forEach((it,i)=>{
  if(inP.has(k+':'+it.n)||it.rar||it.lv)return;
@@ -4389,8 +4453,9 @@ Object.keys(ITEMS).forEach(k=>ITEMS[k].forEach((it,i)=>{
   const hi=it.t.some(x=>HI.includes(x)),lo=!hi&&it.t.some(x=>LO.includes(x)),h=hh(kk+'#lv');
   const lv=hi?3+h%3:lo?2+h%3:2+h%4;
   it.lv=lv;LIST.push([k,i,lv]);
- }else if(b<67){it.rar=1;it.price=PRICE[k]||80;R1.push([k,i])}
- else{it.rar=2;R2.push([k,i])}
+ }
+ else if(b>=97||KEEP.has(kk)){it.rar=2;R2.push([k,i])}
+ else{it.rar=1;it.price=PRICE[k]||80;R1.push([k,i])}
 }));
 /* ของร้านค้าทุกชิ้นสุ่มได้จากตู้สุ่มด้วย */
 const inR1=new Set(R1.map(x=>x[0]+':'+x[1]));
@@ -4572,5 +4637,106 @@ M.reg('runway','รันเวย์',function on(){
 })();
 </script>
 
+<style>
+/* ===== ตู้สุ่มใหม่: เครื่องกาชา อนิเมชัน ปุ่มใหญ่ ===== */
+.d5 .gtabs{display:flex;gap:8px;margin:8px 0}
+.d5 .gtab{flex:1;border:2px solid var(--line);border-radius:99px;background:var(--surface);color:var(--ink);padding:8px 6px;font-weight:700;font-size:14px;cursor:pointer}
+.d5 .gtab.on{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
+.d5 .gnote{margin:6px 0;font-size:12.5px;color:var(--mute);text-align:center}
+.gm{position:relative;width:min(230px,60vw);margin:4px auto 46px}
+.gm .gmsvg{display:block;width:100%;height:auto;overflow:visible}
+.gm.gold{filter:drop-shadow(0 0 14px #f0b429)}
+.gm .gcaps>g{transform-box:fill-box;transform-origin:center}
+.gm:not(.shake) .gcaps>g{animation:gbob 2.6s ease-in-out infinite}
+.gm:not(.shake) .gcaps>g:nth-child(2n){animation-delay:-1.1s}
+.gm:not(.shake) .gcaps>g:nth-child(3n){animation-delay:-.5s}
+.gm.shake{animation:gshake .7s ease-in-out}
+.gm.shake .gcaps>g{animation:gjig .12s ease-in-out infinite alternate}
+.gm.shake .gcaps>g:nth-child(2n){animation-direction:alternate-reverse}
+.gm.shake .gknob{transform-box:fill-box;transform-origin:center;animation:gspin .7s linear}
+.dcap{position:absolute;left:50%;bottom:2%;width:58px;height:58px;margin-left:-29px;border-radius:50%;background:linear-gradient(180deg,var(--c,#7ac8ff) 0 50%,#fff 50% 100%);border:3px solid #2b1236;box-shadow:inset -7px -7px 0 #0000001a;z-index:2}
+.dcap::after{content:"";position:absolute;left:-3px;right:-3px;top:calc(50% - 1.5px);height:3px;background:#2b1236}
+.dcap[hidden]{display:none}
+.dcap.in{animation:gdrop .6s cubic-bezier(.3,1.5,.5,1) both}
+.dcap.wig{transform:translateY(46px) scale(1.15);animation:gwig .4s ease-in-out infinite alternate}
+.dcap.pop{transform:translateY(46px) scale(1.15);animation:gpopc .45s ease-in forwards}
+.gburst{position:absolute;left:50%;bottom:8%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:radial-gradient(circle,#fff 0,#ffe27a 35%,#ff8fc8 60%,transparent 72%);opacity:0;pointer-events:none;z-index:3}
+.gburst.on{animation:gburst .6s ease-out}
+.gflash{position:absolute;left:-10%;right:-10%;top:30%;text-align:center;font-size:22px;font-weight:800;color:#ffd34d;-webkit-text-stroke:1.2px #2b1236;paint-order:stroke fill;z-index:4;animation:gfl 1.5s both;pointer-events:none}
+.gflash[hidden]{display:none}
+.gbtns{display:flex;gap:12px;margin:12px 0 6px}
+.gbtn{position:relative;flex:1;min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:3px solid #2b1236;border-radius:26px;color:#2b1236;cursor:pointer;box-shadow:0 6px 0 #2b1236;transition:transform .08s,box-shadow .08s,filter .2s;font-family:inherit}
+.gbtn b{font-size:19px;font-weight:800;line-height:1.1}
+.gbtn span{font-size:14px;font-weight:700;background:#fff;border:2px solid #2b1236;border-radius:99px;padding:0 12px}
+.gbtn.g1{background:linear-gradient(180deg,#ffb1d6,#ff5fa8)}
+.gbtn.g10{background:linear-gradient(180deg,#ffe58a,#f0b429)}
+.gbtn em{position:absolute;top:-11px;right:12px;font-style:normal;font-size:11px;font-weight:800;background:#ff3b8a;color:#fff;border:2px solid #2b1236;border-radius:99px;padding:0 9px}
+.gbtn:hover{filter:brightness(1.05)}
+.gbtn:active{transform:translateY(4px);box-shadow:0 2px 0 #2b1236}
+.gbtn.poor{filter:grayscale(.55) opacity(.75)}
+.gbtn:focus-visible,.d5 .gtab:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.gpity{margin:10px 2px 0;text-align:center}
+.gpity small{font-size:12px;color:var(--mute)}
+.gbar{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin-bottom:3px}
+.gbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ff7ab8,#f0b429);transition:width .4s}
+.gskip{display:block;margin:6px auto}
+.gskip[hidden],.gres[hidden]{display:none}
+.gres{margin-top:10px}
+.gres.one{grid-template-columns:minmax(0,170px);justify-content:center}
+.gres:not(.show) .gcard{opacity:0}
+.gres.show .gcard{animation:gflip .6s var(--d,0ms) both}
+.gres.fast .gcard{animation:none;opacity:1}
+.d5 .gcard.r2{box-shadow:0 0 0 3px #f0b42955,0 0 18px #f0b429aa}
+.d5 .gcol .gcard.unk svg{filter:brightness(0) opacity(.22)}
+.d5 .gcol .gcard.unk{background:color-mix(in srgb,var(--line) 35%,var(--surface))}
+@keyframes gshake{0%,100%{transform:rotate(0)}12%{transform:rotate(-5deg) translateX(-4px)}28%{transform:rotate(5deg) translateX(4px)}44%{transform:rotate(-4deg)}60%{transform:rotate(4deg)}76%{transform:rotate(-2deg)}}
+@keyframes gjig{from{transform:translate(-4px,-5px) rotate(-12deg)}to{transform:translate(4px,5px) rotate(12deg)}}
+@keyframes gbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes gspin{to{transform:rotate(360deg)}}
+@keyframes gdrop{0%{transform:translateY(-40px) scale(.3);opacity:0}60%{transform:translateY(54px) scale(1.15);opacity:1}80%{transform:translateY(40px) scale(1.15)}100%{transform:translateY(46px) scale(1.15);opacity:1}}
+@keyframes gwig{from{transform:translateY(46px) scale(1.15) rotate(-14deg)}to{transform:translateY(46px) scale(1.15) rotate(14deg)}}
+@keyframes gpopc{0%{transform:translateY(46px) scale(1.15)}40%{transform:translateY(40px) scale(1.5)}100%{transform:translateY(40px) scale(2.2);opacity:0}}
+@keyframes gburst{0%{opacity:1;transform:scale(.3)}100%{opacity:0;transform:scale(16)}}
+@keyframes gfl{0%{opacity:0;transform:scale(.4) rotate(-6deg)}20%{opacity:1;transform:scale(1.15) rotate(2deg)}70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-14px)}}
+@keyframes gflip{0%{opacity:0;transform:perspective(500px) rotateY(90deg) scale(.7)}60%{opacity:1;transform:perspective(500px) rotateY(-12deg) scale(1.08)}100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.gm .gcaps>g,.gm.shake,.dcap,.gburst,.gflash,.gres.show .gcard{animation:none!important}}
+</style>
+<style>
+/* ===== ปุ่มรวมหมวด: ร้านค้า / ความทรงจำ / กิจกรรม ===== */
+#tools2.grouped{display:block}
+.cats{display:flex;gap:8px}
+.cats .cat{flex:1 1 0;min-width:0;white-space:nowrap;background:var(--surface);color:var(--ink);border:2px solid var(--line);border-radius:99px;padding:7px 6px;font-size:14px;font-weight:700;cursor:pointer}
+.cats .cat[aria-expanded="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.catp{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;padding:10px;background:color-mix(in srgb,var(--accent) 14%,var(--surface));border:2px solid var(--line);border-radius:18px}
+.catp[hidden]{display:none}
+.catp .sm{flex:1 1 auto;white-space:nowrap;padding:6px 12px}
+</style>
+<script>
+(function(){
+const Q=s=>document.querySelector(s);
+const row=Q('#tools2');if(!row||row.classList.contains('grouped')||Q('.cats'))return;
+const G=[
+ ['🛍 ร้านค้า',['sh6b','sb4','gc5b']],
+ ['📸 ความทรงจำ',['snap3','alb3','scn3']],
+ ['🎯 กิจกรรม',['qb4','bd5b','free5']]
+];
+const found=G.map(([n,ids])=>[n,ids.map(i=>document.getElementById(i)).filter(Boolean)]).filter(g=>g[1].length);
+if(!found.length)return;
+const cats=document.createElement('div');cats.className='cats';cats.setAttribute('role','group');cats.setAttribute('aria-label','หมวดเครื่องมือ');
+const panel=document.createElement('div');panel.className='catp';panel.id='catp';panel.hidden=true;
+const grp=[];
+found.forEach(([n,btns],gi)=>{
+ const c=document.createElement('button');c.type='button';c.className='cat';c.textContent=n;c.setAttribute('aria-expanded','false');c.setAttribute('aria-controls','catp');
+ const g=document.createElement('div');g.style.display='contents';g.hidden=true;
+ btns.forEach(b=>{g.appendChild(b);b.addEventListener('click',()=>{if(b.id!=='scn3')close()})});
+ panel.appendChild(g);cats.appendChild(c);grp.push({c,g});
+ c.onclick=()=>{const open=c.getAttribute('aria-expanded')==='true';close();if(!open){c.setAttribute('aria-expanded','true');g.hidden=false;panel.hidden=false}};
+});
+function close(){grp.forEach(x=>{x.c.setAttribute('aria-expanded','false');x.g.hidden=true});panel.hidden=true}
+/* ปุ่มที่เหลือในแถว (ถ้ามีแพ็กอื่นเพิ่มมาทีหลัง) ย้ายไปไว้ท้ายหมวดสุดท้าย */
+[...row.children].forEach(el=>{if(el.tagName==='BUTTON'&&!el.classList.contains('cat'))grp[grp.length-1].g.appendChild(el)});
+row.classList.add('grouped');row.appendChild(cats);row.appendChild(panel);
+})();
+</script>
 </body>
 </html>

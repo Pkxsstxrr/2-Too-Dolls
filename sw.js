@@ -1,7 +1,7 @@
 /* 2 too dolls — service worker
    ทุกครั้งที่อัปเดตเกม ให้เปลี่ยนเลข VERSION ด้านล่าง (เช่น 1.0.1) เพื่อให้เครื่องที่ติดตั้งแล้วรู้ว่ามีของใหม่
    และเปลี่ยน <meta name="app-version"> ใน index.html ให้ตรงกัน */
-const VERSION = '1.0.26';
+const VERSION = '1.0.29';
 const CACHE = '2toodolls-' + VERSION;
 const FONTS = '2toodolls-fonts';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png',

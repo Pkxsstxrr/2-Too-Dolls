@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>2 too dolls</title>
-<meta name="app-version" content="1.0.21">
+<meta name="app-version" content="1.0.26">
 <meta name="theme-color" content="#ff4fa3">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -178,6 +178,7 @@ h1{font-size:22px}
     </section>
   </div>
 </main>
+<p id="verline" style="text-align:center;margin:0;padding:0 0 12px;font-size:12px;color:var(--mute)">2 too dolls <span id="ver"></span></p>
 <script>
 const $=s=>document.querySelector(s);
 const TAG={cute:'คิวต์',cool:'เท่',retro:'วินเทจ',sport:'สปอร์ต',glam:'หรู',street:'สตรีท',minimal:'มินิมอล'};
@@ -903,11 +904,20 @@ const EXTRA=['outer','legs','ear','eyew','neck','bag','hand','wing']; // ขอ�
 const customerLook=t=>({...DEF_LOOK,skin:t.sk,eye:t.es||0,iris:t.eye||0});
 let sel=EMPTY(),col=Object.fromEntries(SLOTS.map(s=>[s[0],0])),look={...DEF_LOOK},tab='hair',mode='wear',ti=0,done=false,coins=0,mood='n',store={};
 const KEY='dressup-v1';
-try{
- store=JSON.parse(localStorage.getItem(KEY)||'{}')||{};coins=store.coins||0;
-}catch(e){store={}}
+/* ตัวเดียวใช้ทั้งเกม (แพ็กเสริมไม่ต้องประกาศ esc เอง) */
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function loadStore(){
+  let raw=null;
+  try{raw=localStorage.getItem(KEY)}catch(e){return {}}   // เบราว์เซอร์บล็อกที่เก็บข้อมูล
+  try{const o=JSON.parse(raw||'{}');return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}
+  catch(e){
+    try{localStorage.setItem(KEY+'-broken',raw)}catch(_){}  // สำรองไว้ เผื่อกู้คืนได้
+    return {};
+  }
+}
+store=loadStore();coins=store.coins||0;
 look=customerLook(THEMES[ti]);
-const save=()=>{try{store.coins=coins;localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}};
+const save=()=>{try{store.coins=coins;localStorage.setItem(KEY,JSON.stringify(store))}catch(e){console.warn('save failed',e)}};  // พื้นที่เต็ม หรือ Safari โหมดส่วนตัว
 
 /* ---------- สัดส่วนแฟชั่น: แปลงรูปทรงเป็นจุดแล้วยืดขา คอดเอว ---------- */
 let GLOSS=true;
@@ -971,6 +981,14 @@ const soft=(p,z,R)=>{
   const k=z?R:Math.min(R,i,n-1-i);if(!k)return q[i];
   let x=0,y=0;for(let j=-k;j<=k;j++){const r=q[z?(i+j+n)%n:i+j];x+=r[0];y+=r[1]}
   return[x/(2*k+1),y/(2*k+1)]})};
+/* แคชผลของ warp: คีย์ = ชนิดการยืดตัว + ค่าตั้ง + เงา + ข้อความ SVG ของชิ้นนั้น (เปลี่ยนชุด/ตัวละครแล้วชิ้นเดิมไม่ต้องคำนวณใหม่) */
+const warpCache=new Map(),WARP_MAX=600;
+function warpCached(fk,s,f,wk,cel,rd){
+  const k=fk+'|'+wk+'|'+cel+'|'+rd+'|'+GLOSS+'|'+s;
+  let v=warpCache.get(k);
+  if(v===undefined){v=warp(s,f,wk,cel,rd);if(warpCache.size>=WARP_MAX)warpCache.clear();warpCache.set(k,v)}
+  return v;
+}
 function warp(s,f,wk,cel=true,rd){
  return s.replace(/<(path|rect|circle|ellipse)\b([^>]*?)\/>/g,(_,tag,attr)=>{
   const a={};for(const m of attr.matchAll(/([\w-]+)="([^"]*)"/g))a[m[1]]=m[2];
@@ -1007,11 +1025,11 @@ function figure(s,L,m='n',c=col,full=true,own=''){
   `<path d="${low?'M75 189 H125 L122 192 Q110 193 100 201 Q90 193 78 192Z':'M73 178 H127 L127 187 Q112 192 100 197 Q88 192 73 187Z'}" fill="#f4d7ea"/>`+
   g('legs','d')+g('shoes','d')+g('bottom','d')+g('dress','d')+g('top','d')+g('outer','d')+g('neck','d')+g('bag','d')+(s.bag>=0?'':g('dress','f2'))+
   HND.map(h=>h+' fill="none" stroke="'+OL+'" stroke-width="3.7"/>').join('')+HND.map(h=>h+` fill="${sk}" stroke="none"/>`).join('')+`<circle cx="66.5" cy="181.5" r="3.4" fill="${sk}" stroke="none"/><circle cx="123" cy="172.5" r="3.4" fill="${sk}" stroke="none"/>`+g('hand','d')+g('dress','f');
- const head=x=>GLOSS?warp(x,(a,b)=>[a,b],1,true,CLOTH):x;
+ const head=x=>GLOSS?warpCached('id',x,(a,b)=>[a,b],1,true,CLOTH):x;
  const back=keep?SLEEK(own):g('hair','b');
  return `<ellipse cx="100" cy="${f(100,248)[1].toFixed(1)}" rx="${(30*sx).toFixed(1)}" ry="4" fill="#0002"/>`+
-  G(warp(back,hairMap,.8,true,CLOTH),GLOSS?1:1.5)+
-  G(warp(skin,f,.75,true,ROUND)+warp(body,f,.75,true,CLOTH),GLOSS?.9:1.4)+
+  G(warpCached('hair',back,hairMap,.8,true,CLOTH),GLOSS?1:1.5)+
+  G(warpCached('b'+sx+','+sy,skin,f,.75,true,ROUND)+warpCached('b'+sx+','+sy,body,f,.75,true,CLOTH),GLOSS?.9:1.4)+
   `<g transform="${HT}">`+G(headSvg(L,m)+head(keep?SLEEKF(own):g('hair','d'))+(GLOSS&&(keep||s.hair>=0)?'<path d="M62 52 Q100 30 138 52" stroke="#fff" stroke-opacity=".28" stroke-width="9" fill="none"/>':'')+head(g('eyew','d')+g('ear','d')+g('acc','d'))+extra(m),GLOSS?1.4:2)+'</g>';
 }
 const avatar=t=>{const L=customerLook(t);return `<svg viewBox="26 6 148 148" role="img" aria-label="${t.name}">${G(SLEEK(t.hair)+headSvg(L,'n')+SLEEKF(t.hair))}</svg>`};
@@ -1123,6 +1141,8 @@ $('#rnd').onclick=()=>{
 $('#clr').onclick=()=>{if(done)return;SLOTS.forEach(([k])=>{sel[k]=-1;col[k]=0});/* รวมกระเป๋า */refresh()};
 
 const showResult=()=>{const p=$('#panel'),r=$('#result');p.scrollTo({top:p.scrollTop+r.getBoundingClientRect().top-p.getBoundingClientRect().top-6,behavior:'smooth'})};
+/* จุดต่อให้แพ็กเสริมรับผลตอนส่งชุด (แทนการห่อ window.judge ซ้อนกัน) */
+const HOOKS={afterJudge:[]};
 function judge(){
  const t=THEMES[ti];let tot=0,filled=0;const rows=[];
  SK().forEach(k=>{
@@ -1150,6 +1170,9 @@ function judge(){
  <button class="go" id="next" style="margin:0">รับเหรียญ +${gain} และรับโจทย์ใหม่</button>`;
  drawOrder();showResult();
  $('#next').onclick=()=>{ti=(ti+1+Math.floor(Math.random()*(THEMES.length-1)))%THEMES.length;done=false;mood='n';look=customerLook(THEMES[ti]);sel=EMPTY();for(const k in col)col[k]=0;$('#go').disabled=false;r.hidden=true;drawOrder();refresh();if(mode==='look')drawLook();$('#panel').scrollTo({top:0,behavior:'smooth'})};
+ const result={tot,base,gain,stars:st,rows,theme:t,sel:{...sel}};
+ HOOKS.afterJudge.forEach(fn=>{try{fn(result)}catch(e){console.warn('afterJudge',e)}});
+ return result;
 }
 $('#go').onclick=()=>{if(!done)judge()};
 const applyGloss=()=>{$('.stage').classList.toggle('studio',GLOSS);$('#gls').textContent='เงา: '+(GLOSS?'เปิด':'ปิด');$('#gls').setAttribute('aria-pressed',GLOSS)};
@@ -1648,7 +1671,7 @@ window.__dressPack5=true;
 const O=typeof OL!=='undefined'?OL:'#3b2441';
 const q=s=>document.querySelector(s);
 const SAFE=f=>{try{return f()}catch(e){console.warn('แพ็กเสริม 4:',e)}};
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* esc: ใช้ตัวกลางจากสคริปต์หลัก */
 
 /* ---------- ตัวช่วยวาด (พิกัดเดียวกับแพ็ก 2) ---------- */
 const P=(d,c,a='')=>d?`<path d="${d}" fill="${c}" ${a}/>`:'';
@@ -2016,8 +2039,7 @@ const wrapPre=(n,before)=>{const f=window[n];if(typeof f!=='function')return;win
 wrapPre('refresh',sanitize);
 wrapPost('drawColors',decorColors);
 wrapPost('drawGrid',decorGrid);
-const _j=window.judge;
-if(typeof _j==='function')window.judge=function(){const was=done,r=_j.apply(this,arguments);if(!was&&done)SAFE(onJudge);return r};
+HOOKS.afterJudge.push(()=>SAFE(onJudge));
 
 SAFE(()=>{drawOrder();refresh();if(typeof drawMode==='function')drawMode()});
 drawQ();
@@ -2039,7 +2061,7 @@ window.__dressPack6=true;
 const O=typeof OL!=='undefined'?OL:'#3b2441';
 const q=s=>document.querySelector(s);
 const SAFE=f=>{try{return f()}catch(e){console.warn('แพ็กเสริม 5:',e)}};
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* esc: ใช้ตัวกลางจากสคริปต์หลัก */
 Object.assign(TAG,{school:'นักเรียน',fantasy:'แฟนตาซี',trad:'ประเพณี'});
 
 /* ---------- ตัวช่วยวาด ---------- */
@@ -2459,7 +2481,7 @@ if(window.__dressPack3||typeof ITEMS==='undefined'||typeof THEMES==='undefined')
 window.__dressPack3=true;
 if(typeof store!=='undefined'&&store.scene===undefined)store.scene=false; // พื้นหลังเดิมเป็นค่าเริ่มต้น
 const q=s=>document.querySelector(s);
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* esc: ใช้ตัวกลางจากสคริปต์หลัก */
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const SAFE=f=>{try{return f()}catch(e){console.warn('แพ็กเสริม 3:',e)}};
 
@@ -2751,8 +2773,7 @@ SAFE(()=>{const s=q('#looks');if(!s||typeof PRESETS==='undefined')return;
 const wrapFn=(n,after)=>{const f=window[n];if(typeof f!=='function')return;window[n]=function(){const r=f.apply(this,arguments);SAFE(()=>after());return r}};
 wrapFn('drawOrder',()=>{const ch=q('#chips');if(ch&&!q('#reqChip'))ch.insertAdjacentHTML('beforeend',reqChip());drawScene();drawLvl()});
 wrapFn('refresh',()=>{const c=q('#reqChip');if(c)c.outerHTML=reqChip();drawAcc()});
-const _j=window.judge;
-if(typeof _j==='function')window.judge=function(){const was=done,r=_j.apply(this,arguments);if(!was&&done)SAFE(afterJudge);return r};
+HOOKS.afterJudge.push(()=>SAFE(afterJudge));
 
 newReq();
 SAFE(()=>{drawOrder();refresh()});
@@ -2809,7 +2830,7 @@ const Q=s=>document.querySelector(s);
 const SF=f=>{try{return f()}catch(e){console.warn('แพ็กเสริม 4:',e)}};
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const esc4=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* esc4 → ใช้ esc กลาง */
 function say(m){let el=Q('#toast3');if(!el){el=document.createElement('div');el.id='toast3';el.setAttribute('role','status');document.body.appendChild(el)}
  el.textContent=m;el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),2600)}
 
@@ -2937,7 +2958,7 @@ function drawStylist(){
  const prev=stB?`มิกซ์ ${TAG[stA]} × ${TAG[stB]} = <b>${mixName(stA,stB)}</b>`:`สไตล์ <b>${TAG[stA]}</b> ล้วน`;
  const chip=(g,k,label,on,extra='')=>`<button class="pc" data-g="${g}" data-k="${k}" aria-pressed="${on}" ${extra}>${label}</button>`;
  d.innerHTML=`<button class="x" id="styX" aria-label="ปิด">×</button><h3>สไตลิสต์ประจำร้าน</h3>
- <p class="sub">เลือกสไตล์หรือมิกซ์สองสไตล์ แล้วให้สไตลิสต์จัดชุดพร้อมโทนสีที่เข้ากันให้ · ตอนนี้โจทย์ของ ${esc4(t.name)}: ${(t.want||[]).map(x=>TAG[x]).join(' + ')}${avoid.length?` (เลี่ยง ${avoid.map(x=>TAG[x]).join(', ')})`:''}</p>
+ <p class="sub">เลือกสไตล์หรือมิกซ์สองสไตล์ แล้วให้สไตลิสต์จัดชุดพร้อมโทนสีที่เข้ากันให้ · ตอนนี้โจทย์ของ ${esc(t.name)}: ${(t.want||[]).map(x=>TAG[x]).join(' + ')}${avoid.length?` (เลี่ยง ${avoid.map(x=>TAG[x]).join(', ')})`:''}</p>
  <span class="lab">ส่วนที่อยากให้จัด (ติ๊กอันที่ต้องการ · ที่ไม่ติ๊กจะคงไว้เหมือนเดิม)</span><div class="chs">${chip('K','all','ทุกส่วน',false)}${chip('K','none','ไม่เลือก',false)}${SLOTS.map(([k])=>chip('K',k,(stK.has(k)?'✓ ':'')+(LBL[k]||k),stK.has(k))).join('')}</div>
  <span class="lab">สไตล์หลัก</span><div class="chs">${tags.map(k=>chip('A',k,TAG[k]+(avoid.includes(k)?' ⚠':''),stA===k)).join('')}</div>
  <span class="lab">มิกซ์กับ (ไม่บังคับ)</span><div class="chs">${chip('B','',"ไม่มิกซ์",!stB)}${tags.filter(k=>k!==stA).map(k=>chip('B',k,TAG[k]+(avoid.includes(k)?' ⚠':''),stB===k)).join('')}</div>
@@ -3006,7 +3027,7 @@ function afterJudge4(){
   else if(!h||!h.pts)tip='ลองให้สไตลิสต์ช่วยจัดโทนสี ชุดจะดูกลมกลืนขึ้น';
   else if(!m)tip='ลองมิกซ์ 2 สไตล์ สไตล์ละ 2 ชิ้นขึ้นไป เพื่อรับโบนัสมิกซ์'}
  if(pts){coins+=pts;save();SF(()=>drawOrder())}
- nb.insertAdjacentHTML('beforebegin',`<div class="xtra"><b>โบนัสแมตช์ชุด +${pts} เหรียญ</b>${rows.map(([l,v])=>`<div class="row"><span>${esc4(l)}</span><span>${v}</span></div>`).join('')}${tip?`<div class="row"><span>เคล็ดลับสไตลิสต์: ${esc4(tip)}</span></div>`:''}</div>`);
+ nb.insertAdjacentHTML('beforebegin',`<div class="xtra"><b>โบนัสแมตช์ชุด +${pts} เหรียญ</b>${rows.map(([l,v])=>`<div class="row"><span>${esc(l)}</span><span>${v}</span></div>`).join('')}${tip?`<div class="row"><span>เคล็ดลับสไตลิสต์: ${esc(tip)}</span></div>`:''}</div>`);
  if(pts)nb.textContent=nb.textContent.replace(/\+(\d+)/,(x,n)=>'+'+(+n+pts));
 }
 
@@ -3025,7 +3046,7 @@ SF(()=>{const lk=Q('.looks'),md=Q('.mode');if(!lk||!md||Q('#tools2'))return;
 function openLooks(){
  let d=Q('#lkd');
  if(!d){d=document.createElement('dialog');d.id='lkd';document.body.appendChild(d);d.addEventListener('click',e=>{if(e.target===d)d.close()})}
- d.innerHTML=`<button class="x" id="lkX" aria-label="ปิด">×</button><h3>ลุคสำเร็จรูป</h3><p class="sub">กดเพื่อใส่ทั้งชุดทันที (${PRESETS.length} ลุค)${done?' · กดรับโจทย์ใหม่ก่อนนะ':''}</p><div class="chs lkg">${PRESETS.map((p,i)=>`<button class="pc" data-i="${i}" ${done?'aria-disabled="true"':''}>${esc4(p.n)}</button>`).join('')}</div>`;
+ d.innerHTML=`<button class="x" id="lkX" aria-label="ปิด">×</button><h3>ลุคสำเร็จรูป</h3><p class="sub">กดเพื่อใส่ทั้งชุดทันที (${PRESETS.length} ลุค)${done?' · กดรับโจทย์ใหม่ก่อนนะ':''}</p><div class="chs lkg">${PRESETS.map((p,i)=>`<button class="pc" data-i="${i}" ${done?'aria-disabled="true"':''}>${esc(p.n)}</button>`).join('')}</div>`;
  Q('#lkX').onclick=()=>d.close();
  d.querySelectorAll('.pc').forEach(b=>b.onclick=()=>{if(done){say('กดรับโจทย์ใหม่ก่อน แล้วค่อยเลือกลุคนะ');return}wearPreset(PRESETS[+b.dataset.i]);pop();d.close();say('ใส่ลุค “'+PRESETS[+b.dataset.i].n+'” แล้ว')});
  if(d.showModal)d.showModal();else d.setAttribute('open','');
@@ -3039,8 +3060,7 @@ const wrapFn=(n,after)=>{const f=window[n];if(typeof f!=='function')return;windo
 wrapFn('drawGrid',applySF);
 wrapFn('drawOrder',()=>{const ch=Q('#chips');if(ch&&!Q('#mixChip')){const h=mixChip();if(h)ch.insertAdjacentHTML('beforeend',h)}});
 wrapFn('refresh',()=>{const c=Q('#mixChip');if(c){const h=mixChip();if(h)c.outerHTML=h}drawMix()});
-const _j=window.judge;
-if(typeof _j==='function')window.judge=function(){const was=done,r=_j.apply(this,arguments);if(!was&&done)SF(afterJudge4);return r};
+HOOKS.afterJudge.push(()=>SF(afterJudge4));
 
 window.__p4={stK,styleOutfit,wornList,pairOk,harmony,mixInfo,PAL};
 drawSF();
@@ -3275,12 +3295,10 @@ try{if(typeof drawGrid==='function')drawGrid()}catch(e){}
 if(window.__goClaim||typeof window.judge!=='function')return;window.__goClaim=true;
 const q=s=>document.querySelector(s),LABEL='ส่งชุดให้ลูกค้า';
 const reset=()=>{const g=q('#go');if(!g)return;g.textContent=LABEL;g.classList.remove('claim')};
-const _j=window.judge;
-window.judge=function(){
- const was=done,r=_j.apply(this,arguments);
+HOOKS.afterJudge.push(()=>{
  try{
   const g=q('#go'),nb=q('#next');
-  if(!was&&done&&g&&nb){
+  if(g&&nb){
    const m=nb.textContent.match(/\+\s*\d+/);
    g.textContent='รับเหรียญ '+(m?m[0].replace(/\s/g,''):'');
    g.disabled=false;g.classList.add('claim');
@@ -3289,8 +3307,7 @@ window.judge=function(){
    nb.onclick=function(e){window.__claimAt=Date.now();reset();return on&&on.call(this,e)};
   }
  }catch(e){console.warn('ปุ่มรับเหรียญ:',e)}
- return r;
-};
+});
 const g=q('#go');
 if(g)g.onclick=()=>{
  if(!done){if(Date.now()-(window.__claimAt||0)<700)return;window.judge();return}
@@ -3335,7 +3352,13 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
   }).catch(()=>{});
   let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had||rl)return;rl=true;location.reload()});
  });
+ /* แสดงเลขเวอร์ชันของ service worker ที่ทำงานอยู่ */
+ navigator.serviceWorker.addEventListener('message',e=>{
+  if(e.data&&e.data.version){const v=document.querySelector('#ver');if(v)v.textContent='v'+e.data.version}
+ });
+ navigator.serviceWorker.ready.then(reg=>{if(reg.active)reg.active.postMessage('GET_VERSION')}).catch(()=>{});
 }
+{const v=document.querySelector('#ver'),m=document.querySelector('meta[name="app-version"]');if(v&&m)v.textContent='v'+m.content}
 </script>
 <style>
 /* ================= แถบโหมด + โหมดคู่เพื่อน ================= */
@@ -4180,22 +4203,14 @@ function openBadges(){
 }
 
 /* ---------- ดักผลการส่งชุดในโหมดหลัก ---------- */
-const _j=window.judge;
-if(typeof _j==='function')window.judge=function(){
- const was=done;
- const W=Object.keys(sel).filter(k=>sel[k]>=0&&ITEMS[k]&&ITEMS[k][sel[k]]).map(k=>ITEMS[k][sel[k]]),tg={};
+HOOKS.afterJudge.push(r=>{
+ const sl=r.sel,W=Object.keys(sl).filter(k=>sl[k]>=0&&ITEMS[k]&&ITEMS[k][sl[k]]).map(k=>ITEMS[k][sl[k]]),tg={};
  W.forEach(it=>it.t.forEach(t=>tg[t]=(tg[t]||0)+1));
- const r=_j.apply(this,arguments);
- if(!was&&done){
-  ST.orders++;
-  Object.keys(tg).forEach(t=>{if(tg[t]>=3&&TAG[t])ST.styles[t]=1});
-  const res=Q('#result'),stars=(((res&&res.querySelector('.stars'))||{}).textContent||'').split('★').length-1;
-  const m=(((res&&res.querySelector('h2'))||{}).textContent||'').match(/(\d+)\s*\/\s*100/),score=m?+m[1]:0;
-  if(stars>=3)ST.three++;if(score>=100)ST.perfect++;
-  save();sf(check);
- }
- return r;
-};
+ ST.orders++;
+ Object.keys(tg).forEach(t=>{if(tg[t]>=3&&TAG[t])ST.styles[t]=1});
+ if(r.stars>=3)ST.three++;if(r.tot>=100)ST.perfect++;
+ save();sf(check);
+});
 /* ---------- ศูนย์กลางเหตุการณ์จากโหมดอื่น ---------- */
 window.__ev=function(name,d){
  d=d||{};

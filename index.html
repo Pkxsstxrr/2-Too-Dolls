@@ -1003,13 +1003,16 @@ function warp(s,f,wk,cel=true,rd){
 
 /* ---------- วาดตัวละคร ---------- */
 const HT='translate(100 124) scale(.84) translate(-100 -131)';
+/* ทรงกางเกงบิกินี่ใช้ร่วมกัน: เส้นเดียวกับกางเกงในพื้นฐาน (ปลายโค้งมน) จึงโดนยืดตามรูปร่างตัวละครเหมือนกัน */
+const BRIEF='M75 178 H125 Q123 187 114 192 Q108 197 100 197 Q92 197 86 192 Q77 187 75 178Z';
 function figure(s,L,m='n',c=col,full=true,own=''){
  const keep=own&&!(s.hair>=0); // ยังไม่เลือกทรงผม = ใช้ผมเดิมของลูกค้า
  const [sk,sd]=SKINS[L.skin];
  const g=(k,f)=>{if(!(s[k]>=0))return'';const it=ITEMS[k][s[k]];return tagR(paint(it[f]||'',it,c[k]||0),rdOf(it))};
  const sx=full?BODY[L.body][1]:1,sy=full?TALL[L.height][1]:1,f=bodyMap(sx,sy);
  const bare=(s.top>=0&&ITEMS.top[s.top].bare)||(s.dress>=0&&ITEMS.dress[s.dress].bare);
- const low=s.bottom>=0&&ITEMS.bottom[s.bottom].low;
+ /* ใส่ชุดชิ้นไหนก็ตาม = ถอดชุดชั้นในพื้นฐานออกทั้งชุด */
+ const baseOn=!bare&&!['top','bottom','dress','outer'].some(k=>s[k]>=0);
  const limb=(d,w,col2)=>`<path d="${d}" stroke="${col2}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
  const arm=ARMS.map(a=>along(a,1)).join(' ');
  const LEG="M73.5 181 H100 Q100.5 196 99 207 Q97.5 216 97 224 Q96.5 233 94.5 240 H89 Q88.5 233 88 225 Q87.5 217 84 209 Q78.5 196 73.5 181Z M126.5 181 H100 Q99.5 196 101 207 Q102.5 216 103 224 Q103.5 233 105.5 240 H111 Q111.5 233 112 225 Q112.5 217 116 209 Q121.5 196 126.5 181Z",FOOT="M89 236 H94.5 Q97 240 96 245 Q94.5 248.5 89.5 248.5 Q84.5 248.5 84 245 Q85.5 240.5 89 236Z M111 236 H105.5 Q103 240 104 245 Q105.5 248.5 110.5 248.5 Q115.5 248.5 116 245 Q114.5 240.5 111 236Z",TORSO="M94 114 H106 V131 Q112 133.5 119 136 Q123 138 122.5 146 Q121 156 121.5 163 Q124 171 127.5 180 Q128 186 124 187 H76 Q72 186 72.5 180 Q76 171 78.5 163 Q79 156 77.5 146 Q77 138 81 136 Q88 133.5 95 131Z";
@@ -1021,8 +1024,8 @@ function figure(s,L,m='n',c=col,full=true,own=''){
  const body=
   ''+
   `<path d="M95 119 H105 V128 Q100 128.5 95 124Z" fill="${sd}" stroke="none"/>`+
-  (bare?'':'<path d="M79 143 Q90 139 100 146 Q110 139 121 143 L121 157 Q100 163 79 157Z" fill="#f4d7ea"/>')+
-  `<path d="${low?'M75 189 H125 L122 192 Q110 193 100 201 Q90 193 78 192Z':'M73 178 H127 L127 187 Q112 192 100 197 Q88 192 73 187Z'}" fill="#f4d7ea"/>`+
+  (baseOn?'<path d=\"M79 143 Q90 139 100 146 Q110 139 121 143 L121 157 Q100 163 79 157Z\" fill=\"#f4d7ea\"/>':'')+
+  (baseOn?'<path d=\"M73 178 H127 Q125 187 115 192.5 Q108 198 100 198 Q92 198 85 192.5 Q75 187 73 178Z\" fill=\"#f4d7ea\"/>':'')+
   g('legs','d')+g('shoes','d')+g('bottom','d')+g('dress','d')+g('top','d')+g('outer','d')+g('neck','d')+g('bag','d')+(s.bag>=0?'':g('dress','f2'))+
   HND.map(h=>h+' fill="none" stroke="'+OL+'" stroke-width="3.7"/>').join('')+HND.map(h=>h+` fill="${sk}" stroke="none"/>`).join('')+`<circle cx="66.5" cy="181.5" r="3.4" fill="${sk}" stroke="none"/><circle cx="123" cy="172.5" r="3.4" fill="${sk}" stroke="none"/>`+g('hand','d')+g('dress','f');
  const head=x=>GLOSS?warpCached('id',x,(a,b)=>[a,b],1,true,CLOTH):x;
@@ -1054,9 +1057,9 @@ function drawSet(){
  let txt;
  if(s.n<2)txt='สไตล์เดียวกัน 4 ชิ้น = โบนัสเหรียญ';
  else if(s.bad)txt=`เซ็ต${nm} ${s.n}/5 · ลูกค้าเลี่ยง`;
- else if(s.n>=5)txt=`เซ็ต${nm} 5/5 · +3 เหรียญ`;
- else if(s.n===4)txt=`เซ็ต${nm} 4/5 · +2 เหรียญ`;
- else txt=`เซ็ต${nm} ${s.n}/5 · อีก ${4-s.n} ชิ้น +2 เหรียญ`;
+ else if(s.n>=5)txt=`เซ็ต${nm} 5/5 · ×2`;
+ else if(s.n===4)txt=`เซ็ต${nm} 4/5 · ×1.5`;
+ else txt=`เซ็ต${nm} ${s.n}/5 · อีก ${4-s.n} ชิ้น ×1.5`;
  el.className='setbar'+(s.mult>1?' hot':'');
  el.innerHTML=`<span class="pips" aria-hidden="true">${[0,1,2,3,4].map(i=>`<i class="${i<s.n?'on':''}"></i>`).join('')}</span><span>${txt}</span>`;
 }
@@ -1159,11 +1162,11 @@ function judge(){
  const r=$('#result');r.hidden=false;
  if(filled<3){r.innerHTML='<p style="margin:0">เลือกอย่างน้อย 3 ชิ้นก่อนส่งชุดนะ</p>';showResult();return}
  done=true;$('#go').disabled=true;
- const s=setInfo(),base=Math.round(tot/10),sb=s.mult>=2?3:s.mult>1?2:0,gain=base+sb;
+ const s=setInfo(),base=Math.round(tot/10),gain=Math.round(base*s.mult);
  const st=tot>=80?3:tot>=50?2:tot>=25?1:0;coins+=gain;save();
  mood=tot>=80?'h':tot>=50?'n':'s';drawStage();pop();
  const q=t.r[tot>=80?0:tot>=50?1:2];
- const bonus=s.mult>1?`<p class="bonus">โบนัสเซ็ต${TAG[s.tag]} ${s.n} ชิ้น · เหรียญ +${sb} (${base} → ${gain})</p>`:'';
+ const bonus=s.mult>1?`<p class="bonus">โบนัสเซ็ต${TAG[s.tag]} ${s.n} ชิ้น · เหรียญ ×${s.mult} (${base} → ${gain})</p>`:'';
  r.innerHTML=`<h2><span class="stars">${'★'.repeat(st)+'☆'.repeat(3-st)}</span> ${tot}/100</h2>
  <p class="q">“${q}” <i>— ${t.name}</i></p>${bonus}
  <ul class="rows">${rows.map(x=>`<li><span>${x.l}: ${x.name}</span><span class="v ${x.c}">${x.v}</span></li>`).join('')}</ul>
@@ -1471,7 +1474,7 @@ put('dress','ฮันบก','trad cute',[['ชมพูเหลือง','#f
 put('dress','อ๋าวหย่าย','trad glam minimal',[['ขาวทอง','#f7f4fa','#c9a24a'],['แดงทอง','#c0273d','#f0c94a'],['ฟ้าขาว','#7fb6e6','#fdfdfd'],['ชมพูทอง','#ff9ac2','#c9a24a']],
  (a,b)=>P(PT(182,240,4,10,200,1),'#fffdf8')+SV(a,178)+P('M79 134 Q100 129 121 134 L122 166 L118 176 L114 236 H86 L82 176 L78 166Z',a)+P('M93 121 H107 V132 H93Z',a)+S('M100 132 Q110 134 116 146',b,1.4)+FL(108,190,3,b,b)+FL(94,214,2.6,b,b));
 put('dress','ชุดว่ายน้ำระบาย','sport cute',[['ชมพู','#ff6fb5','#fdfdfd'],['ฟ้า','#4fb8ff','#fdfdfd'],['เหลือง','#ffd24f','#fdfdfd'],['ดำ','#2b2233','#ff6fb5']],
- (a,b)=>P('M84 133 L88 133 Q92 142 100 143 Q108 142 112 133 L116 133 Q121 140 122 148 L123 170 L127 186 Q112 190 100 198 Q88 190 73 186 L77 170 L78 148 Q79 140 84 133Z',a)+P('M78 144 Q100 138 122 144 L122 151 Q116 155 111 151 Q105 155 100 151 Q95 155 89 151 Q84 155 78 151Z',b)+DT([[88,162],[104,166],[96,176],[114,176],[86,180]],1.6,b,'stroke="none"')+P('M73 184 Q88 190 100 198 Q112 190 127 184 L128 192 Q112 198 100 206 Q88 198 72 192Z',a,'fill-opacity=".55"'),{bare:1});
+ (a,b)=>P('M84 133 L88 133 Q92 142 100 143 Q108 142 112 133 L116 133 Q121 140 122 148 L123 170 L127 186 C118 189 110 196 100 196 C90 196 82 189 73 186 L77 170 L78 148 Q79 140 84 133Z',a)+P('M78 144 Q100 138 122 144 L122 151 Q116 155 111 151 Q105 155 100 151 Q95 155 89 151 Q84 155 78 151Z',b)+DT([[88,162],[104,166],[96,176],[114,176],[86,180]],1.6,b,'stroke="none"')+P('M73 184 C82 188 92 196 100 196 C108 196 118 188 127 184 L128 192 C118 196 110 204 100 204 C90 204 82 196 72 192Z',a,'fill-opacity=".55"'),{bare:1});
 put('dress','เดรสคอตเทจลายดอก','cute retro',[['ครีมดอกชมพู','#fff4e8','#ff9ac2','#7cc47f'],['ฟ้าดอกขาว','#d6e6f5','#fffdf8','#7cc47f'],['เหลืองดอกส้ม','#fff3b0','#ff8a3d','#5a9a5e'],['ชมพูดอกแดง','#ffd9e8','#e0304a','#5a9a5e']],
  (a,b,c)=>CT(a,166)+P('M77 164 H123 L134 228 Q100 233 66 228Z',a)+S('M71 198 Q100 202 129 198','#e8c9a8',1.2)+S('M78 160 H122','#e8b8c8',1)+FL(88,148,2.6,b,'#ffd24f')+FL(110,152,2.6,b,'#ffd24f')+FL(84,182,3,b,'#ffd24f')+FL(112,190,3,b,'#ffd24f')+FL(94,214,3,b,'#ffd24f')+FL(120,220,2.6,b,'#ffd24f')+DT([[92,186],[106,206],[80,220],[116,176]],1.3,c,'stroke="none"'));
 put('dress','เชิ้ตเดรสผูกเอว','minimal glam',[['เบจ','#e3d8c0','#c4b593'],['ขาว','#f7f5f2','#d8d2ca'],['ฟ้า','#cfe2f5','#9dbbe0'],['ดำ','#2b2233','#4a3f55']],
@@ -2618,20 +2621,20 @@ const REQS=[
  ...['ชมพู','ดำ','ขาว','ฟ้า','แดง','ทอง','ม่วง','เขียว'].map(c=>({txt:`ขอมีสี${c}สักชิ้น`,ok:()=>worn().some(x=>{const v=x.it.v&&x.it.v[x.c];return !!v&&String(v[0]).includes(c)})}))];
 let req=null;
 const newReq=()=>{let r;do{r=pick(REQS)}while(r===req);req=r};
-const reqChip=()=>{if(!req)return'';const ok=!!SAFE(req.ok);return `<span class="chip req${ok?' ok':''}" id="reqChip">${ok?'✓':'★'} คำขอพิเศษ: ${esc(req.txt)} (+3)</span>`};
+const reqChip=()=>{if(!req)return'';const ok=!!SAFE(req.ok);return `<span class="chip req${ok?' ok':''}" id="reqChip">${ok?'✓':'★'} คำขอพิเศษ: ${esc(req.txt)} (+8)</span>`};
 
 /* ---------- โบนัสเครื่องประดับ ---------- */
 const EXTRA=['outer','legs','ear','eyew','neck','bag','hand','wing'];
 function accScore(){
  const t=THEMES[ti];let p=0,good=0,bad=0;
  EXTRA.forEach(k=>{if(!has(k)||SK().includes(k))return;const it=ITEMS[k][sel[k]];
-  if(it.t.some(x=>(t.avoid||[]).includes(x))){bad++;p-=1}else if(it.t.some(x=>(t.want||[]).includes(x))){good++;p+=1}});
- return{p:Math.max(0,Math.min(3,p)),good,bad};
+  if(it.t.some(x=>(t.avoid||[]).includes(x))){bad++;p-=2}else if(it.t.some(x=>(t.want||[]).includes(x))){good++;p+=3}});
+ return{p:Math.max(0,Math.min(15,p)),good,bad};
 }
 function drawAcc(){
  const el=q('#accbar');if(!el)return;const a=accScore();
  el.className='accbar'+(a.p>0?' hot':'');
- el.textContent=a.good||a.bad?`ของแต่งตรงธีม ${a.good}${a.bad?` · ไม่เข้า ${a.bad}`:''} → +${a.p}`:'ของแต่งตรงธีม = เหรียญเพิ่ม (สูงสุด +3)';
+ el.textContent=a.good||a.bad?`ของแต่งตรงธีม ${a.good}${a.bad?` · ไม่เข้า ${a.bad}`:''} → +${a.p}`:'ของแต่งตรงธีม = เหรียญเพิ่ม (สูงสุด +15)';
 }
 
 /* ---------- ระดับร้าน ---------- */
@@ -2732,16 +2735,16 @@ function afterJudge(){
  const r=q('#result'),nb=q('#next');if(!r||!nb)return;
  const stars=(((r.querySelector('.stars')||{}).textContent)||'').split('★').length-1;
  const score=+((((r.querySelector('h2')||{}).textContent||'').match(/(\d+)\s*\/\s*100/)||[])[1]||0);
- const a=accScore(),rq=req,rqOk=!!(rq&&SAFE(rq.ok)),rqC=rqOk?3:0,lv0=lvOf(store.jobs||0);
+ const a=accScore(),rq=req,rqOk=!!(rq&&SAFE(rq.ok)),rqC=rqOk?8:0,lv0=lvOf(store.jobs||0);
  store.jobs=(store.jobs||0)+1;
  store.streak=stars===3?(store.streak||0)+1:0;
  store.bestStreak=Math.max(store.bestStreak||0,store.streak);
- const stC=store.streak>=2?Math.min(store.streak-1,3):0,extra=a.p+rqC+stC;
+ const stC=store.streak>=2?Math.min(store.streak,5)*2:0,extra=a.p+rqC+stC;
  coins+=extra;
  const auto=stars===3;if(auto)addAlbum(stars,score);
  save();drawOrder();
  const lv1=lvOf(store.jobs);
- const rows=[[`เครื่องประดับตรงธีม ${a.good} ชิ้น${a.bad?` (ไม่เข้ากัน ${a.bad})`:''}`,`+${a.p}`],[`คำขอพิเศษ: ${esc(rq?rq.txt:'-')}`,rqOk?'+3 ✓':'ไม่สำเร็จ']];
+ const rows=[[`เครื่องประดับตรงธีม ${a.good} ชิ้น${a.bad?` (ไม่เข้ากัน ${a.bad})`:''}`,`+${a.p}`],[`คำขอพิเศษ: ${esc(rq?rq.txt:'-')}`,rqOk?'+8 ✓':'ไม่สำเร็จ']];
  if(store.streak>=2)rows.push([`3 ดาวติดกัน ${store.streak} ครั้ง`,`+${stC}`]);
  nb.insertAdjacentHTML('beforebegin',`<div class="xtra"><b>โบนัสพิเศษ +${extra} เหรียญ</b>${rows.map(([l,v])=>`<div class="row"><span>${l}</span><span>${v}</span></div>`).join('')}${lv1>lv0?`<div class="row"><b>ร้านเลื่อนระดับเป็น “${LV[lv1][1]}”!</b></div>`:''}<div class="xbtn"><button class="sm" id="toAlb">${auto?'เก็บลงอัลบั้มแล้ว ✓':'เก็บลงอัลบั้ม'}</button><button class="sm" id="snap2">บันทึกเป็นรูป</button></div></div>`);
  if(extra)nb.textContent=nb.textContent.replace(/\+(\d+)/,(m,n)=>'+'+(+n+extra));
@@ -3015,10 +3018,9 @@ function afterJudge4(){
  const r=Q('#result'),nb=Q('#next');if(!r||!nb)return;
  const W=wornList(),t=THEMES[ti],m=mixInfo(W),h=harmony(W),rows=[];let pts=0;
  const mo=t.mix&&pairOk(W,t.mix[0],t.mix[1])>0;
- if(t.mix){rows.push([`โจทย์มิกซ์ ${mixName(t.mix[0],t.mix[1])}`,mo?'+2 ✓':'ยังไม่ครบ']);if(mo)pts+=2}
- if(m&&!(mo&&m.a===t.mix[0]&&m.b===t.mix[1])||m&&!t.mix){rows.push([`มิกซ์สไตล์ ${mixName(m.a,m.b)}`,'+1']);pts+=1}
- if(h){const hp=h.pts>=6?2:h.pts>=3?1:0;rows.push([`โทนสี: ${h.txt}`,hp?`+${hp}`:'0']);pts+=hp}
- if(pts>3){rows.push(['โทนสี + มิกซ์ รวมสูงสุด','+3']);pts=3}
+ if(t.mix){rows.push([`โจทย์มิกซ์ ${mixName(t.mix[0],t.mix[1])}`,mo?'+10 ✓':'ยังไม่ครบ']);if(mo)pts+=10}
+ if(m&&!(mo&&m.a===t.mix[0]&&m.b===t.mix[1])||m&&!t.mix){rows.push([`มิกซ์สไตล์ ${mixName(m.a,m.b)}`,'+5']);pts+=5}
+ if(h){rows.push([`โทนสี: ${h.txt}`,h.pts?`+${h.pts}`:'0']);pts+=h.pts}
  const want=(t.want||[]),avoid=t.avoid||[],wl=want.map(x=>TAG[x]).join('/');
  let tip='';
  const bad=W.find(x=>x.it.t.some(y=>avoid.includes(y)));
@@ -3181,8 +3183,8 @@ const TOP='B(\'M79 146 Q90 142 99 150 L96 166 Q86 170 80 160Z\'';
 
 D('ชุดว่ายน้ำวันพีซลายทางคล้องคอ','a navy striped halter one-piece swimsuit with a white bow and a lace-trimmed ruffle skirt','cute retro',[['กรมขาว','#2f3f6b','#fdfdfd'],['แดงขาว','#c0273d','#fdfdfd'],['ดำขาว','#2b2233','#fdfdfd'],['ฟ้าขาว','#4f8fe0','#fdfdfd']],
  (a,b)=>SB('M84 146 L97 129',b,2.2)+P('M78 144 Q90 140 100 148 Q110 140 122 144 L123 170 L127 188 L73 188 L77 170Z',a)+S('M77 158 H123 M76 166 H124 M75 174 H125 M74 182 H126',b,1,'stroke-opacity=".8"')+P('M78 143 Q90 139 100 148 Q110 139 122 143 L122 149 Q110 144 100 153 Q90 144 78 149Z',b)+bow(100,157,b,.8)+P('M72 184 H128 L134 200 Q100 207 66 200Z',a)+S('M80 187 L76 201 M92 188 L90 204 M108 188 L110 204 M120 187 L124 201',b,1,'stroke-opacity=".8"')+S('M72 193 Q100 200 128 193 M67 200 Q100 207 133 200',b,1.4,'stroke-dasharray="2 2"'));
-D('บิกินี่กิงแฮมโบว์ฟ้า','a yellow gingham triangle bikini with tiny blue bows and boyshort bottoms with embroidered flowers','cute retro fresh',[['เหลืองกิงแฮม','#f8e38a','#fffaf0','#8fd3f0'],['ชมพูกิงแฮม','#f9c6d8','#fffaf0','#8fd3f0'],['ฟ้ากิงแฮม','#bcd7ee','#fffaf0','#ff9ac2'],['เขียวมินต์','#c9ecd6','#fffaf0','#ffb3cf']],
- (a,b,c)=>SB('M86 145 L97 130',a,1.6)+B('M79 146 Q90 142 99 150 L96 166 Q86 170 80 160Z',a)+SB('M80 152 H97 M81 158 H96',b,1,'stroke-opacity=".7"')+bow(86,146,c,.4)+bow(114,146,c,.4)+bow(100,158,c,.4)+P('M75 183 H125 L128 202 Q114 205 101 203 L100 197 L99 203 Q86 205 72 202Z',a)+SB('M80 185 L78 201 M90 185 V203',b,1,'stroke-opacity=".7"')+P('M76 176 H124 V183 H76Z',b)+bow(100,179.5,c,.45)+DT([[84,192],[116,192]],1.6,'#f0b429','stroke="none"'));
+D('บิกินี่กิงแฮมโบว์ฟ้า','a yellow gingham triangle bikini with tiny blue bows and brief-style bottoms with embroidered flowers','cute retro fresh',[['เหลืองกิงแฮม','#f8e38a','#fffaf0','#8fd3f0'],['ชมพูกิงแฮม','#f9c6d8','#fffaf0','#8fd3f0'],['ฟ้ากิงแฮม','#bcd7ee','#fffaf0','#ff9ac2'],['เขียวมินต์','#c9ecd6','#fffaf0','#ffb3cf']],
+ (a,b,c)=>SB('M86 145 L97 130',a,1.6)+B('M79 146 Q90 142 99 150 L96 166 Q86 170 80 160Z',a)+SB('M80 152 H97 M81 158 H96',b,1,'stroke-opacity=".7"')+bow(86,146,c,.4)+bow(114,146,c,.4)+bow(100,158,c,.4)+P(BRIEF,a)+SB('M82 183 V189 M91 183 V194',b,1,'stroke-opacity=".7"')+P('M76 176 H124 V183 H76Z',b)+bow(100,179.5,c,.45)+DT([[87,190],[113,190]],1.6,'#f0b429','stroke="none"'));
 D('บิกินี่จุดระบายสองชั้น','a cream polka-dot halter bikini with a frilled top and a tiered ruffle skirt bottom','cute retro',[['ครีมจุดดำ','#f7f0d6','#2b2233'],['ชมพูจุดขาว','#ffb3cf','#fdfdfd'],['ฟ้าจุดขาว','#8fd3f0','#fdfdfd'],['ขาวจุดแดง','#fdfdfd','#c0273d']],
  (a,b)=>SB('M86 145 L97 130',a,1.5)+B('M79 146 Q90 142 99 150 L96 166 Q86 170 80 160Z',a)+S('M80 162 Q88 168 97 164 M103 164 Q112 168 120 162',a,2)+S('M96 162 L100 172 L104 162',a,1.2)+DT([[85,152],[92,157],[88,162],[115,152],[108,157],[112,162]],1,b,'stroke="none"')+P('M76 172 H124 V182 H76Z',a)+P('M72 182 H128 L134 196 Q100 202 66 196Z',a)+P('M68 194 Q100 202 132 194 L138 208 Q100 216 62 208Z',a)+S('M66 198 Q100 206 134 198',b,.8,'stroke-opacity=".5"')+DT([[84,177],[96,177],[108,177],[118,177],[80,189],[96,191],[112,189],[88,203],[104,205],[120,202]],1,b,'stroke="none"'));
 D('ชุดไหมพรมลายทางเปิดไหล่+บ็อกเซอร์ดอกไม้','a sheer striped off-shoulder knit sweater with a yellow neckline over turquoise boyshorts with a flower','cute fresh',[['ฟ้าครีม','#a9dcee','#fff6e0','#ffe14a','#4fc3d9'],['ชมพูครีม','#f9c6d8','#fff6e0','#ffe14a','#ff9ac2'],['เขียวมินต์','#bfe6cf','#fff6e0','#ffe14a','#59c9a5'],['ม่วงครีม','#d9c8f2','#fff6e0','#ffd24f','#9b8be0']],
@@ -3215,17 +3217,17 @@ const TRI='M79 146 Q90 142 99 150 L96 166 Q86 170 80 160Z';
 const D=(n,en,t,v,fd)=>{const L=ITEMS.dress;if(!L||L.some(i=>i.n===n))return;SAFE(()=>L.push({n,en,t:t.split(' '),v,d:fd(...v[0].slice(1)),bare:1,_p4:1,_p5:1}))};
 
 D('บิกินี่สามเหลี่ยมผูกข้าง','a solid triangle bikini with string ties at the neck and hips','cute fresh',[['ชมพู','#ff8fbf','#fdfdfd'],['ฟ้า','#5ab8f0','#fdfdfd'],['เหลือง','#ffd24f','#fdfdfd'],['แดง','#e0304a','#fdfdfd']],
- (a,b)=>SB('M86 145 L97 130',a,1.4)+B(TRI,a)+S('M96 164 Q100 168 104 164',a,1.2)+P('M76 178 H124 L106 198 Q100 203 94 198Z',a)+SB('M76 179 L69 186',a,1.4)+C(70,186,1.6,b,'stroke-width=".8"')+C(130,186,1.6,b,'stroke-width=".8"'));
+ (a,b)=>SB('M86 145 L97 130',a,1.4)+B(TRI,a)+S('M96 164 Q100 168 104 164',a,1.2)+P(BRIEF,a)+SB('M76 179 L69 186',a,1.4)+C(70,186,1.6,b,'stroke-width=".8"')+C(130,186,1.6,b,'stroke-width=".8"'));
 D('บิกินี่บันโดผูกปม','a bandeau bikini top with a center knot and high-cut bottoms','minimal glam',[['ขาว','#fdfdfd','#e3b64a'],['ดำ','#2b2233','#e3b64a'],['เขียวมะนาว','#bfe86a','#fdfdfd'],['ส้มพีช','#ffb38a','#fdfdfd']],
- (a,b)=>P('M78 146 Q100 141 122 146 L121 160 Q100 164 79 160Z',a)+C(100,153,3.4,a)+S('M97 152 Q94 158 96 162 M103 152 Q106 158 104 162',b,1)+P('M75 180 H125 L120 193 Q100 198 80 193Z',a)+S('M80 184 Q100 190 120 184',b,.9,'stroke-opacity=".7"'));
+ (a,b)=>P('M78 146 Q100 141 122 146 L121 160 Q100 164 79 160Z',a)+C(100,153,3.4,a)+S('M97 152 Q94 158 96 162 M103 152 Q106 158 104 162',b,1)+P(BRIEF,a)+S('M80 184 Q100 190 120 184',b,.9,'stroke-opacity=".7"'));
 D('บิกินี่เอวสูงลายทางวินเทจ','a retro halter bikini with a high-waisted striped bottom','retro cute',[['แดงขาว','#d6283f','#fdfdfd'],['กรมขาว','#2f3f6b','#fdfdfd'],['เขียวขาว','#3a9e7a','#fdfdfd'],['เหลืองขาว','#f3b72f','#fdfdfd']],
- (a,b)=>SB('M85 146 L97 130',b,1.6)+B(TRI,a)+SB('M80 152 H97 M81 158 H96',b,1.1,'stroke-opacity=".85"')+P('M76 166 H124 L127 188 Q112 195 100 200 Q88 195 73 188Z',a)+S('M76 172 H124 M75 179 H125 M74 186 H126',b,1.1,'stroke-opacity=".85"')+P('M76 166 H124 V169 H76Z',b));
+ (a,b)=>SB('M85 146 L97 130',b,1.6)+B(TRI,a)+SB('M80 152 H97 M81 158 H96',b,1.1,'stroke-opacity=".85"')+P('M76 166 H124 L126 187 C118 190 110 197 100 197 C90 197 82 190 74 187Z',a)+S('M76 172 H124 M75 179 H125 M74 186 H126',b,1.1,'stroke-opacity=".85"')+P('M76 166 H124 V169 H76Z',b));
 D('บิกินี่ระบายสายไหล่','a ruffle-trimmed bikini with wide frilly straps and a frilled waist','cute retro',[['ชมพูพาสเทล','#ffc2dc','#fdfdfd'],['ฟ้าพาสเทล','#bcd9f5','#fdfdfd'],['เหลืองครีม','#fbe7a1','#fdfdfd'],['มินต์','#c4ecd6','#fdfdfd']],
- (a,b)=>SB('M84 147 L90 133',a,3.4)+B(TRI,a)+S('M80 160 Q86 168 96 165 M104 165 Q114 168 120 160',a,2.6)+DT([[84,152],[91,148],[116,152],[109,148]],1.2,b,'stroke="none"')+P('M75 180 H125 L123 194 Q100 200 77 194Z',a)+S('M75 181 Q81 186 87 181 Q93 186 100 181 Q107 186 113 181 Q119 186 125 181',a,2.4)+bow(100,188,b,.5));
+ (a,b)=>SB('M84 147 L90 133',a,3.4)+B(TRI,a)+S('M80 160 Q86 168 96 165 M104 165 Q114 168 120 160',a,2.6)+DT([[84,152],[91,148],[116,152],[109,148]],1.2,b,'stroke="none"')+P(BRIEF,a)+S('M75 181 Q81 186 87 181 Q93 186 100 181 Q107 186 113 181 Q119 186 125 181',a,2.4)+bow(100,188,b,.5));
 D('ชุดว่ายน้ำสปอร์ตทูพีซ','a sporty two-piece swimsuit with a zip crop top and racer stripes','fresh cool',[['ดำส้ม','#2b2233','#ff8a3d'],['กรมฟ้า','#1f2b4d','#4fb8ff'],['ชมพูดำ','#ff5aa5','#2b2233'],['เขียวขาว','#2fa86b','#fdfdfd']],
- (a,b)=>S('M84 146 L92 134 M116 146 L108 134',a,2.6)+P('M78 146 Q100 142 122 146 L121 164 H79Z',a)+S('M100 146 V164',b,1.3)+S('M79 157 H121',b,1.6)+P('M75 176 H125 L127 196 H101 L100 190 L99 196 H73Z',a)+SB('M77 178 L75 195',b,1.8)+S('M75 177 H125',b,1.2));
+ (a,b)=>S('M84 146 L92 134 M116 146 L108 134',a,2.6)+P('M78 146 Q100 142 122 146 L121 164 H79Z',a)+S('M100 146 V164',b,1.3)+S('M79 157 H121',b,1.6)+P('M75 176 H125 L125 187 C117 190 110 197 100 197 C90 197 83 190 75 187Z',a)+SB('M77 178 L76 187',b,1.8)+S('M75 177 H125',b,1.2));
 D('ชุดว่ายน้ำวันพีซคัทเอาท์วงแหวน','a one-piece cut-out swimsuit with side gaps and a gold ring','glam minimal',[['ดำ','#2b2233','#f0c94a'],['ขาว','#fdfdfd','#f0c94a'],['แดงไวน์','#8a1f3d','#f0c94a'],['ฟ้าเทอร์ควอยซ์','#2fc4c8','#fdfdfd']],
- (a,b)=>SB('M86 145 L97 130',a,1.6)+P('M78 146 Q90 142 100 150 Q110 142 122 146 L119 166 Q112 170 106 168 L108 176 L127 188 Q112 195 100 200 Q88 195 73 188 L92 176 L94 168 Q88 170 81 166Z',a)+S('M96 168 Q100 172 104 168',b,2)+C(100,170,3,'none','stroke="'+b+'" stroke-width="1.6"')+S('M75 186 H125',b,.9,'stroke-opacity=".6"'));
+ (a,b)=>SB('M86 145 L97 130',a,1.6)+P('M78 146 Q90 142 100 150 Q110 142 122 146 L119 166 Q112 170 106 168 L108 176 L127 188 C118 191 110 197 100 197 C90 197 82 191 73 188 L92 176 L94 168 Q88 170 81 166Z',a)+S('M96 168 Q100 172 104 168',b,2)+C(100,170,3,'none','stroke="'+b+'" stroke-width="1.6"')+S('M75 186 H125',b,.9,'stroke-opacity=".6"'));
 SAFE(()=>{if(typeof drawGrid==='function')drawGrid()});
 })();
 </script>
@@ -3244,19 +3246,19 @@ const TRI='M79 146 Q90 142 99 150 L96 166 Q86 170 80 160Z';
 const add=(k,n,en,t,v,fd)=>{const L=ITEMS[k];if(!L||L.some(i=>i.n===n))return;SAFE(()=>L.push({n,en,t:t.split(' '),v,d:fd(...v[0].slice(1)),...(k==='dress'?{bare:1}:{}),_p4:1,_p5:1}))};
 
 add('dress','บิกินี่ลายเชอร์รี่ผูกหน้า','a cherry-print triangle bikini with a front bow and tie-side bottoms','cute fresh retro',[['ขาวเชอร์รี่','#fff6ee','#e0304a','#4a9e5c'],['ชมพูเชอร์รี่','#ffd3e3','#e0304a','#4a9e5c'],['ฟ้าเชอร์รี่','#cfe6f7','#e0304a','#4a9e5c'],['เหลืองเชอร์รี่','#fbe7a1','#e0304a','#4a9e5c']],
- (a,b,c)=>SB('M86 145 L97 130',b,1.2)+B(TRI,a)+DT([[84,153],[91,158],[85,160]],2.1,b,'stroke-width=".8"')+S('M84 151 Q86 148 88 148',c,.9)+bow(100,163,b,.5)+P('M76 178 H124 L106 198 Q100 203 94 198Z',a)+DT([[89,183],[111,183],[100,190]],2.1,b,'stroke-width=".8"')+SB('M76 179 L69 186',b,1.3)+bow(70,186,b,.35));
+ (a,b,c)=>SB('M86 145 L97 130',b,1.2)+B(TRI,a)+DT([[84,153],[91,158],[85,160]],2.1,b,'stroke-width=".8"')+S('M84 151 Q86 148 88 148',c,.9)+bow(100,163,b,.5)+P(BRIEF,a)+DT([[89,183],[111,183],[100,190]],2.1,b,'stroke-width=".8"')+SB('M76 179 L69 186',b,1.3)+bow(70,186,b,.35));
 
 add('dress','บิกินี่ถักโครเชต์พู่ห้อย','a crochet halter bikini with fringe tassels along the bottom','cute retro fresh',[['ครีม','#f3ead6','#c9a27a'],['ฟ้าพาสเทล','#bcd9f5','#fdfdfd'],['ชมพู','#ffc2dc','#fdfdfd'],['เหลืองมัสตาร์ด','#f0c24f','#fdfdfd']],
- (a,b)=>SB('M86 145 L97 130',b,1.4)+B(TRI,a)+SB('M80 151 L96 163 M80 161 L94 150',b,.8,'stroke-opacity=".7"')+P('M76 178 H124 L120 193 Q100 199 80 193Z',a)+S('M79 184 L100 192 L121 184 M79 190 L100 184 L121 190',b,.8,'stroke-opacity=".7"')+S('M82 194 V203 M91 196 V205 M100 198 V207 M109 196 V205 M118 194 V203',b,1.4,'stroke-linecap="round"'));
+ (a,b)=>SB('M86 145 L97 130',b,1.4)+B(TRI,a)+SB('M80 151 L96 163 M80 161 L94 150',b,.8,'stroke-opacity=".7"')+P(BRIEF,a)+S('M79 184 L100 192 L121 184 M79 188 L100 183 L121 188',b,.8,'stroke-opacity=".7"')+S('M82 190 V199 M91 195 V204 M100 197 V206 M109 195 V204 M118 190 V199',b,1.4,'stroke-linecap="round"'));
 
 add('dress','บิกินี่เมอร์เมดเกล็ดปลา','a mermaid bikini with seashell cups and a shimmering scale-pattern bottom','fantasy cute fresh',[['ฟ้าเทอร์ควอยซ์','#8fd3f0','#d9c8f2'],['ชมพูไข่มุก','#ffb3d6','#fdfdfd'],['เขียวมินต์','#9fe3c8','#fdfdfd'],['ม่วงมุก','#c7b3f2','#fdfdfd']],
- (a,b)=>SB('M86 145 L97 130',b,1.4)+B(TRI,a)+SB('M90 148 L88 164 M85 150 L84 162 M94 152 L92 165',b,.9,'stroke-opacity=".85"')+P('M75 180 H125 L121 194 Q100 200 79 194Z',a)+S('M80 184 q4 5 8 0 q4 5 8 0 q4 5 8 0 q4 5 8 0 q4 5 8 0',b,.9,'stroke-opacity=".9"')+S('M84 191 q4 4 8 0 q4 4 8 0 q4 4 8 0 q4 4 8 0',b,.8,'stroke-opacity=".7"')+DT([[100,172],[100,176]],1.4,b,'stroke-width=".6"'));
+ (a,b)=>SB('M86 145 L97 130',b,1.4)+B(TRI,a)+SB('M90 148 L88 164 M85 150 L84 162 M94 152 L92 165',b,.9,'stroke-opacity=".85"')+P(BRIEF,a)+S('M80 184 q4 5 8 0 q4 5 8 0 q4 5 8 0 q4 5 8 0 q4 5 8 0',b,.9,'stroke-opacity=".9"')+S('M88 191 q4 4 8 0 q4 4 8 0 q4 4 8 0',b,.8,'stroke-opacity=".7"')+DT([[100,172],[100,176]],1.4,b,'stroke-width=".6"'));
 
 add('dress','บิกินี่เกาะอกลายดอกชบาทรอปิคัล','a tropical hibiscus-print bandeau bikini with side-tie bottoms','fresh cute',[['ชมพูชบา','#ff8fbf','#fdfdfd','#3a9e7a'],['ส้มชบา','#ffb38a','#fdfdfd','#3a9e7a'],['ขาวชบาแดง','#fdfdfd','#e0304a','#3a9e7a'],['ฟ้าชบา','#9fd8f5','#fdfdfd','#3a9e7a']],
- (a,b,c)=>P('M78 146 Q100 141 122 146 L121 161 Q100 165 79 161Z',a)+fl(88,153,3.4,b,'#ffd24f')+fl(110,156,3.4,b,'#ffd24f')+S('M94 150 Q98 156 94 160 M104 150 Q102 156 106 160',c,1.2)+P('M75 178 H125 L121 193 Q100 199 79 193Z',a)+fl(90,186,3,b,'#ffd24f')+fl(110,186,3,b,'#ffd24f')+SB('M75 179 L69 187',a,1.4));
+ (a,b,c)=>P('M78 146 Q100 141 122 146 L121 161 Q100 165 79 161Z',a)+fl(88,153,3.4,b,'#ffd24f')+fl(110,156,3.4,b,'#ffd24f')+S('M94 150 Q98 156 94 160 M104 150 Q102 156 106 160',c,1.2)+P(BRIEF,a)+fl(90,186,3,b,'#ffd24f')+fl(110,186,3,b,'#ffd24f')+SB('M75 179 L69 187',a,1.4));
 
 add('dress','บิกินี่เกาะอกหัวใจเว้า','a sweetheart-neckline bikini top with a heart ring and tie-side bottoms','cute glam',[['ชมพู','#ff9ac2','#fdfdfd'],['แดง','#e0304a','#fdfdfd'],['ลาเวนเดอร์','#c9a8f0','#fdfdfd'],['ดำ','#2b2233','#f0c94a']],
- (a,b)=>SB('M85 147 L96 131',a,1.4)+P('M78 150 Q89 140 100 150 Q111 140 122 150 L120 164 Q100 168 80 164Z',a)+P('M100 164 L94.5 158.5 Q92.5 154.5 96.5 153.5 Q100 153.5 100 157 Q100 153.5 103.5 153.5 Q107.5 154.5 105.5 158.5Z',b,'stroke-width="1"')+P('M75 179 H125 L120 193 Q100 198 80 193Z',a)+SB('M75 180 L69 187',a,1.4)+SB('M88 186 Q90 183 93 185 Q96 183 96 187 L92 191Z',b,.8,'stroke-width=".8"'));
+ (a,b)=>SB('M85 147 L96 131',a,1.4)+P('M78 150 Q89 140 100 150 Q111 140 122 150 L120 164 Q100 168 80 164Z',a)+P('M100 164 L94.5 158.5 Q92.5 154.5 96.5 153.5 Q100 153.5 100 157 Q100 153.5 103.5 153.5 Q107.5 154.5 105.5 158.5Z',b,'stroke-width="1"')+P(BRIEF,a)+SB('M75 180 L69 187',a,1.4)+SB('M88 186 Q90 183 93 185 Q96 183 96 187 L92 191Z',b,.8,'stroke-width=".8"'));
 
 add('dress','ทูพีซลายทางกระโปรงสั้นผูกโบว์','a striped two-piece swimsuit with a bow-front top and a mini swim skirt','cute retro fresh',[['ฟ้าขาว','#4f9fe8','#fdfdfd'],['แดงขาว','#d6283f','#fdfdfd'],['เหลืองขาว','#f3b72f','#fdfdfd'],['เขียวขาว','#3a9e7a','#fdfdfd']],
  (a,b)=>SB('M86 145 L97 130',a,1.4)+B(TRI,a)+SB('M80 152 H97 M81 158 H96',b,1.1,'stroke-opacity=".9"')+bow(100,160,b,.6)+P('M74 178 H126 L132 198 Q100 204 68 198Z',a)+S('M76 186 H124 M71 193 H129',b,1.1,'stroke-opacity=".9"')+P('M74 178 H126 V181 H74Z',b));
@@ -4141,83 +4143,22 @@ function pullOnce(){
  if(kind){const pool=kind===2?p2:p1,[k,i]=pool[Math.floor(Math.random()*pool.length)];grant(k,i);ST.pity=0;return{k,i,kind}}
  const back=12+Math.floor(Math.random()*19);coins+=back;return{back,kind:0};
 }
-let gBusy=false,gTok=0,gTab='pull',gFil=2,gT=[];
-const gClear=()=>{gT.forEach(clearTimeout);gT=[]};
-const gReduce=()=>{try{return matchMedia('(prefers-reduced-motion:reduce)').matches}catch(e){return false}};
 function doPull(n){
- if(gBusy)return;
  const cost=COST*n-(n===10?40:0);
  if(coins<cost){say(`ต้องใช้ ${cost} เหรียญ ตอนนี้มี ${coins} เหรียญ`);return}
  coins-=cost;const res=[];for(let j=0;j<n;j++){res.push(pullOnce());ST.pulls++}
- save();showCoins();sf(check);sf(()=>refresh());renderGacha(res,true);
+ save();showCoins();sf(check);sf(()=>refresh());renderGacha(res);
 }
-const CPAL=['#ff7ab8','#ffd34d','#7ac8ff','#8fe3b6','#c58bff','#ffb36b'];
-const capSvg=(x,y,r,c)=>`<g><path d="M${x-r} ${y}A${r} ${r} 0 0 1 ${x+r} ${y}Z" fill="${c}"/><path d="M${x-r} ${y}A${r} ${r} 0 0 0 ${x+r} ${y}Z" fill="#fff"/><circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#2b1236" stroke-width="2.4"/><path d="M${x-r} ${y}H${x+r}" stroke="#2b1236" stroke-width="2.4"/></g>`;
-const GMSVG=`<svg class="gmsvg" viewBox="0 0 200 232" aria-hidden="true">
- <ellipse cx="100" cy="226" rx="72" ry="6" fill="#2b123622"/>
- <circle cx="100" cy="86" r="74" fill="#ffffff88" stroke="#2b1236" stroke-width="4"/>
- <g class="gcaps">${[[64,104,17,0],[100,118,17,1],[136,102,16,2],[84,72,16,3],[120,70,15,4],[70,136,14,5],[130,132,14,3],[100,88,16,0]].map(([x,y,r,c])=>capSvg(x,y,r,CPAL[c])).join('')}</g>
- <path d="M50 54Q68 26 104 20" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none" opacity=".9"/>
- <rect x="30" y="150" width="140" height="72" rx="22" fill="#ff7ab8" stroke="#2b1236" stroke-width="4"/>
- <rect x="42" y="158" width="116" height="12" rx="6" fill="#ffffff66"/>
- <circle class="gknob" cx="100" cy="182" r="17" fill="#ffd34d" stroke="#2b1236" stroke-width="4"/>
- <text x="100" y="189" text-anchor="middle" font-size="20" font-weight="700" fill="#fff" stroke="#2b1236" stroke-width="1.3" paint-order="stroke">★</text>
- <rect x="68" y="198" width="64" height="22" rx="11" fill="#2b1236"/>
-</svg>`;
-const gcard=(r,idx)=>r.kind?`<div class="gcard r${r.kind}" style="--d:${idx*120}ms">${thumb(r.k,r.i)}<b>${ITEMS[r.k][r.i].n}</b>${RN[r.kind]}</div>`:`<div class="gcard" style="--d:${idx*120}ms"><div style="font-size:34px;line-height:96px">💰</div><b>+${r.back} เหรียญ</b>รางวัลปลอบใจ</div>`;
-function gShowNow(d){
- const gr=d.querySelector('#gres'),sk=d.querySelector('.gskip');
- if(gr){gr.hidden=false;gr.classList.add('show','fast')}if(sk)sk.hidden=true;
- const gm=d.querySelector('#gm');if(gm){gm.classList.remove('shake');const c=d.querySelector('.dcap');if(c)c.hidden=true}
- gBusy=false;gClear();
-}
-function gPlay(d,res){
- const my=++gTok,later=(fn,ms)=>{gT.push(setTimeout(()=>{if(my===gTok)fn()},ms))};
- const gm=d.querySelector('#gm'),cap=d.querySelector('.dcap'),fl=d.querySelector('.gflash'),gr=d.querySelector('#gres'),sk=d.querySelector('.gskip'),bu=d.querySelector('.gburst');
- const best=res.some(r=>r.kind===2)?2:res.some(r=>r.kind===1)?1:0;
- cap.style.setProperty('--c',['#7ac8ff','#c06be0','#f0b429'][best]);
- gBusy=true;sk.hidden=false;sk.onclick=()=>gShowNow(d);
- const sh=res.length>1?900:700;
- gm.classList.add('shake');
- later(()=>{gm.classList.remove('shake');cap.hidden=false;cap.className='dcap in'},sh);
- later(()=>{cap.className='dcap wig'},sh+600);
- later(()=>{cap.className='dcap pop';bu.className='gburst on';if(best===2){fl.hidden=false;gm.classList.add('gold')}gr.hidden=false;gr.classList.add('show');try{gr.scrollIntoView({behavior:'smooth',block:'nearest'})}catch(e){}},sh+1050);
- later(()=>{cap.hidden=true},sh+1450);
- later(()=>gShowNow(d),sh+1450+res.length*120+650);
-}
-function renderGacha(res,play){
- gClear();gTok++;gBusy=false;
- if(res)gTab='pull';
+function renderGacha(res){
  dlg('gc5',d=>{
-  if(!d._gcClose){d._gcClose=1;d.addEventListener('close',()=>{gClear();gTok++;gBusy=false})}
   const left1=R1.length-cntOwn(R1),left2=R2.length-cntOwn(R2);
-  const head=`<div class="d4h"><div><b>ตู้สุ่มของสะสม</b><span>มี ${coins} เหรียญ · สุ่มแล้ว ${ST.pulls} ครั้ง</span></div><button class="sm" data-x>ปิด</button></div>
-  <div class="gtabs"><button class="gtab${gTab==='pull'?' on':''}" data-t="pull">🎰 ตู้สุ่ม</button><button class="gtab${gTab==='col'?' on':''}" data-t="col">📖 คลังสะสม</button></div>`;
-  let body;
-  if(gTab==='col'){
-   const L=gFil===2?R2:R1;
-   body=`<div class="gtabs"><button class="gtab${gFil===2?' on':''}" data-f="2">👑 สุดหายาก ${cntOwn(R2)}/${R2.length}</button><button class="gtab${gFil===1?' on':''}" data-f="1">★ หายาก ${cntOwn(R1)}/${R1.length}</button></div>
-   <p class="gnote">${gFil===2?'ของกลุ่มนี้ไม่มีขายในร้านค้า ได้จากตู้สุ่มหรือเหรียญตราเท่านั้น':'ซื้อในร้านค้าได้ หรือสุ่มจากตู้นี้'}</p>
-   <div class="gcs gcol">${L.map(([k,i])=>{const o=owned(k,i),it=ITEMS[k][i];return `<div class="gcard r${it.rar}${o?'':' unk'}">${thumb(k,i)}<b>${o||gFil===1?it.n:'???'}</b>${o?'มีแล้ว ✓':'ยังไม่มี'}</div>`}).join('')}</div>`;
-  }else{
-   body=`<div class="gm" id="gm">${GMSVG}<div class="gburst"></div><div class="dcap" hidden></div><div class="gflash" hidden>✨ สุดหายาก! ✨</div></div>
-   <div class="gbtns">
-    <button class="gbtn g1${coins<COST?' poor':''}" data-p1><b>สุ่ม 1 ครั้ง</b><span>🪙 ${COST}</span></button>
-    <button class="gbtn g10${coins<COST*9?' poor':''}" data-p10><em>ถูกกว่า</em><b>สุ่ม 10 ครั้ง</b><span>🪙 ${COST*9}</span></button>
-   </div>
-   <div class="gpity"><div class="gbar"><i style="width:${Math.min(100,ST.pity*10)}%"></i></div><small>ลุ้นของหายาก ${ST.pity}/10 · ถึงครั้งที่ 10 ได้แน่นอน</small></div>
-   <p class="gnote">หายาก ★ เหลือ ${left1}/${R1.length} · สุดหายาก 👑 เหลือ ${left2}/${R2.length}</p>
-   <button class="sm gskip" hidden>ข้ามอนิเมชัน ⏭</button>
-   <div class="gres gcs${res&&res.length===1?' one':''}" id="gres" hidden>${res?res.map(gcard).join(''):''}</div>`;
-  }
-  d.innerHTML=head+body;
+  d.innerHTML=`<div class="d4h"><div><b>ตู้สุ่มของสะสม</b><span>มี ${coins} เหรียญ · สุ่มแล้ว ${ST.pulls} ครั้ง</span></div><button class="sm" data-x>ปิด</button></div>
+  <p>หายาก ★ เหลือ ${left1}/${R1.length} · สุดหายาก 👑 เหลือ ${left2}/${R2.length}<br><small>สุ่มไม่ได้ของหายากติดกัน 10 ครั้ง รอบที่ 10 ได้แน่นอน (ตอนนี้สะสม ${ST.pity}/10)</small></p>
+  <div class="brow"><button class="sm" data-p1>สุ่ม 1 ครั้ง · ${COST}</button><button class="sm" data-p10>สุ่ม 10 ครั้ง · ${COST*9}</button></div>
+  ${res?`<div class="gcs">${res.map(r=>r.kind?`<div class="gcard r${r.kind}">${thumb(r.k,r.i)}<b>${ITEMS[r.k][r.i].n}</b>${RN[r.kind]}</div>`:`<div class="gcard"><div style="font-size:34px;line-height:96px">💰</div><b>+${r.back} เหรียญ</b>รางวัลปลอบใจ</div>`).join('')}</div>`:''}`;
   d.querySelector('[data-x]').onclick=()=>d.close();
-  d.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{if(gBusy)return;gTab=b.dataset.t;renderGacha(null)});
-  d.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{gFil=+b.dataset.f;renderGacha(null)});
-  const p1=d.querySelector('[data-p1]'),p10=d.querySelector('[data-p10]');
-  if(p1)p1.onclick=()=>doPull(1);
-  if(p10)p10.onclick=()=>doPull(10);
-  if(res&&gTab==='pull'){if(play&&!gReduce())gPlay(d,res);else gShowNow(d)}
+  d.querySelector('[data-p1]').onclick=()=>doPull(1);
+  d.querySelector('[data-p10]').onclick=()=>doPull(10);
  });
 }
 function openGacha(){renderGacha(null)}
@@ -4443,8 +4384,6 @@ const inP=new Set();PRESETS.forEach(p=>Object.entries(p.w).forEach(([k,v])=>inP.
 const hh=s=>{let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
 const PRICE={dress:160,outer:110,top:90,bottom:90,shoes:100,acc:80,bag:80,neck:70,hand:70,ear:70,eyew:70,hair:90,wing:120,legs:60};
 const HI=['fantasy','glam','trad'],LO=['cute','school','fresh','minimal'];
-/* ของเฉพาะตู้สุ่ม 👑: ต้นฉบับ 6 ชิ้น + รายการนี้ 21 ชิ้น + ชิ้นใหม่ที่ได้แท็ก ~3% = รวมประมาณ 30 ชิ้น ไม่ขายในร้านค้า */
-const KEEP=new Set(["bottom:กระโปรงเทนนิส", "ear:ห่วงเล็กเซ็ต", "bottom:ขาสั้นกีฬาแถบข้าง", "acc:หมวกไวเซอร์", "dress:ทูพีซลายทางกระโปรงสั้นผูกโบว์", "top:เสื้อเวทมนตร์แขนยาวปักดาว", "hair:เปียหางม้าคู่ยกสูง", "hair:ผมหางม้าต่ำคู่ติดดอก", "bottom:โจงกระเบน", "bottom:ผ้าถุงชายหาดพิมพ์ลาย", "dress:จั๊มสูทยูทิลิตี้", "legs:ถุงเท้าโครเชต์ลายดอก", "dress:เดรสเสื้อยืดโอเวอร์ไซซ์", "acc:ผ้าโพกหัวลายจุด", "hair:ผมทรงบีไฮฟ์ยุค 60", "legs:ถุงน่องผูกริบบิ้นเหนือเข่า", "hair:ผมทวินบันลอนสปริง", "hair:ผมลอนสปริงคู่", "bottom:กางเกงเลลายไทย", "dress:เดรสสายผูกลายสก็อตลูกไม้", "dress:เอี๊ยมกระโปรง"]);
 /* ของที่ยังไม่มีป้ายล็อกและไม่อยู่ในลุคสำเร็จรูป: แบ่งตามชื่อชิ้น (คงที่ ไม่เปลี่ยนเมื่อมีของใหม่) ~1/3 เลเวล ~1/3 ร้านค้า ~1/3 ตู้สุ่มสุดหายาก */
 Object.keys(ITEMS).forEach(k=>ITEMS[k].forEach((it,i)=>{
  if(inP.has(k+':'+it.n)||it.rar||it.lv)return;
@@ -4453,9 +4392,8 @@ Object.keys(ITEMS).forEach(k=>ITEMS[k].forEach((it,i)=>{
   const hi=it.t.some(x=>HI.includes(x)),lo=!hi&&it.t.some(x=>LO.includes(x)),h=hh(kk+'#lv');
   const lv=hi?3+h%3:lo?2+h%3:2+h%4;
   it.lv=lv;LIST.push([k,i,lv]);
- }
- else if(b>=97||KEEP.has(kk)){it.rar=2;R2.push([k,i])}
- else{it.rar=1;it.price=PRICE[k]||80;R1.push([k,i])}
+ }else if(b<67){it.rar=1;it.price=PRICE[k]||80;R1.push([k,i])}
+ else{it.rar=2;R2.push([k,i])}
 }));
 /* ของร้านค้าทุกชิ้นสุ่มได้จากตู้สุ่มด้วย */
 const inR1=new Set(R1.map(x=>x[0]+':'+x[1]));
@@ -4637,106 +4575,5 @@ M.reg('runway','รันเวย์',function on(){
 })();
 </script>
 
-<style>
-/* ===== ตู้สุ่มใหม่: เครื่องกาชา อนิเมชัน ปุ่มใหญ่ ===== */
-.d5 .gtabs{display:flex;gap:8px;margin:8px 0}
-.d5 .gtab{flex:1;border:2px solid var(--line);border-radius:99px;background:var(--surface);color:var(--ink);padding:8px 6px;font-weight:700;font-size:14px;cursor:pointer}
-.d5 .gtab.on{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
-.d5 .gnote{margin:6px 0;font-size:12.5px;color:var(--mute);text-align:center}
-.gm{position:relative;width:min(230px,60vw);margin:4px auto 46px}
-.gm .gmsvg{display:block;width:100%;height:auto;overflow:visible}
-.gm.gold{filter:drop-shadow(0 0 14px #f0b429)}
-.gm .gcaps>g{transform-box:fill-box;transform-origin:center}
-.gm:not(.shake) .gcaps>g{animation:gbob 2.6s ease-in-out infinite}
-.gm:not(.shake) .gcaps>g:nth-child(2n){animation-delay:-1.1s}
-.gm:not(.shake) .gcaps>g:nth-child(3n){animation-delay:-.5s}
-.gm.shake{animation:gshake .7s ease-in-out}
-.gm.shake .gcaps>g{animation:gjig .12s ease-in-out infinite alternate}
-.gm.shake .gcaps>g:nth-child(2n){animation-direction:alternate-reverse}
-.gm.shake .gknob{transform-box:fill-box;transform-origin:center;animation:gspin .7s linear}
-.dcap{position:absolute;left:50%;bottom:2%;width:58px;height:58px;margin-left:-29px;border-radius:50%;background:linear-gradient(180deg,var(--c,#7ac8ff) 0 50%,#fff 50% 100%);border:3px solid #2b1236;box-shadow:inset -7px -7px 0 #0000001a;z-index:2}
-.dcap::after{content:"";position:absolute;left:-3px;right:-3px;top:calc(50% - 1.5px);height:3px;background:#2b1236}
-.dcap[hidden]{display:none}
-.dcap.in{animation:gdrop .6s cubic-bezier(.3,1.5,.5,1) both}
-.dcap.wig{transform:translateY(46px) scale(1.15);animation:gwig .4s ease-in-out infinite alternate}
-.dcap.pop{transform:translateY(46px) scale(1.15);animation:gpopc .45s ease-in forwards}
-.gburst{position:absolute;left:50%;bottom:8%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:radial-gradient(circle,#fff 0,#ffe27a 35%,#ff8fc8 60%,transparent 72%);opacity:0;pointer-events:none;z-index:3}
-.gburst.on{animation:gburst .6s ease-out}
-.gflash{position:absolute;left:-10%;right:-10%;top:30%;text-align:center;font-size:22px;font-weight:800;color:#ffd34d;-webkit-text-stroke:1.2px #2b1236;paint-order:stroke fill;z-index:4;animation:gfl 1.5s both;pointer-events:none}
-.gflash[hidden]{display:none}
-.gbtns{display:flex;gap:12px;margin:12px 0 6px}
-.gbtn{position:relative;flex:1;min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:3px solid #2b1236;border-radius:26px;color:#2b1236;cursor:pointer;box-shadow:0 6px 0 #2b1236;transition:transform .08s,box-shadow .08s,filter .2s;font-family:inherit}
-.gbtn b{font-size:19px;font-weight:800;line-height:1.1}
-.gbtn span{font-size:14px;font-weight:700;background:#fff;border:2px solid #2b1236;border-radius:99px;padding:0 12px}
-.gbtn.g1{background:linear-gradient(180deg,#ffb1d6,#ff5fa8)}
-.gbtn.g10{background:linear-gradient(180deg,#ffe58a,#f0b429)}
-.gbtn em{position:absolute;top:-11px;right:12px;font-style:normal;font-size:11px;font-weight:800;background:#ff3b8a;color:#fff;border:2px solid #2b1236;border-radius:99px;padding:0 9px}
-.gbtn:hover{filter:brightness(1.05)}
-.gbtn:active{transform:translateY(4px);box-shadow:0 2px 0 #2b1236}
-.gbtn.poor{filter:grayscale(.55) opacity(.75)}
-.gbtn:focus-visible,.d5 .gtab:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-.gpity{margin:10px 2px 0;text-align:center}
-.gpity small{font-size:12px;color:var(--mute)}
-.gbar{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin-bottom:3px}
-.gbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ff7ab8,#f0b429);transition:width .4s}
-.gskip{display:block;margin:6px auto}
-.gskip[hidden],.gres[hidden]{display:none}
-.gres{margin-top:10px}
-.gres.one{grid-template-columns:minmax(0,170px);justify-content:center}
-.gres:not(.show) .gcard{opacity:0}
-.gres.show .gcard{animation:gflip .6s var(--d,0ms) both}
-.gres.fast .gcard{animation:none;opacity:1}
-.d5 .gcard.r2{box-shadow:0 0 0 3px #f0b42955,0 0 18px #f0b429aa}
-.d5 .gcol .gcard.unk svg{filter:brightness(0) opacity(.22)}
-.d5 .gcol .gcard.unk{background:color-mix(in srgb,var(--line) 35%,var(--surface))}
-@keyframes gshake{0%,100%{transform:rotate(0)}12%{transform:rotate(-5deg) translateX(-4px)}28%{transform:rotate(5deg) translateX(4px)}44%{transform:rotate(-4deg)}60%{transform:rotate(4deg)}76%{transform:rotate(-2deg)}}
-@keyframes gjig{from{transform:translate(-4px,-5px) rotate(-12deg)}to{transform:translate(4px,5px) rotate(12deg)}}
-@keyframes gbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
-@keyframes gspin{to{transform:rotate(360deg)}}
-@keyframes gdrop{0%{transform:translateY(-40px) scale(.3);opacity:0}60%{transform:translateY(54px) scale(1.15);opacity:1}80%{transform:translateY(40px) scale(1.15)}100%{transform:translateY(46px) scale(1.15);opacity:1}}
-@keyframes gwig{from{transform:translateY(46px) scale(1.15) rotate(-14deg)}to{transform:translateY(46px) scale(1.15) rotate(14deg)}}
-@keyframes gpopc{0%{transform:translateY(46px) scale(1.15)}40%{transform:translateY(40px) scale(1.5)}100%{transform:translateY(40px) scale(2.2);opacity:0}}
-@keyframes gburst{0%{opacity:1;transform:scale(.3)}100%{opacity:0;transform:scale(16)}}
-@keyframes gfl{0%{opacity:0;transform:scale(.4) rotate(-6deg)}20%{opacity:1;transform:scale(1.15) rotate(2deg)}70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-14px)}}
-@keyframes gflip{0%{opacity:0;transform:perspective(500px) rotateY(90deg) scale(.7)}60%{opacity:1;transform:perspective(500px) rotateY(-12deg) scale(1.08)}100%{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.gm .gcaps>g,.gm.shake,.dcap,.gburst,.gflash,.gres.show .gcard{animation:none!important}}
-</style>
-<style>
-/* ===== ปุ่มรวมหมวด: ร้านค้า / ความทรงจำ / กิจกรรม ===== */
-#tools2.grouped{display:block}
-.cats{display:flex;gap:8px}
-.cats .cat{flex:1 1 0;min-width:0;white-space:nowrap;background:var(--surface);color:var(--ink);border:2px solid var(--line);border-radius:99px;padding:7px 6px;font-size:14px;font-weight:700;cursor:pointer}
-.cats .cat[aria-expanded="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
-.catp{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;padding:10px;background:color-mix(in srgb,var(--accent) 14%,var(--surface));border:2px solid var(--line);border-radius:18px}
-.catp[hidden]{display:none}
-.catp .sm{flex:1 1 auto;white-space:nowrap;padding:6px 12px}
-</style>
-<script>
-(function(){
-const Q=s=>document.querySelector(s);
-const row=Q('#tools2');if(!row||row.classList.contains('grouped')||Q('.cats'))return;
-const G=[
- ['🛍 ร้านค้า',['sh6b','sb4','gc5b']],
- ['📸 ความทรงจำ',['snap3','alb3','scn3']],
- ['🎯 กิจกรรม',['qb4','bd5b','free5']]
-];
-const found=G.map(([n,ids])=>[n,ids.map(i=>document.getElementById(i)).filter(Boolean)]).filter(g=>g[1].length);
-if(!found.length)return;
-const cats=document.createElement('div');cats.className='cats';cats.setAttribute('role','group');cats.setAttribute('aria-label','หมวดเครื่องมือ');
-const panel=document.createElement('div');panel.className='catp';panel.id='catp';panel.hidden=true;
-const grp=[];
-found.forEach(([n,btns],gi)=>{
- const c=document.createElement('button');c.type='button';c.className='cat';c.textContent=n;c.setAttribute('aria-expanded','false');c.setAttribute('aria-controls','catp');
- const g=document.createElement('div');g.style.display='contents';g.hidden=true;
- btns.forEach(b=>{g.appendChild(b);b.addEventListener('click',()=>{if(b.id!=='scn3')close()})});
- panel.appendChild(g);cats.appendChild(c);grp.push({c,g});
- c.onclick=()=>{const open=c.getAttribute('aria-expanded')==='true';close();if(!open){c.setAttribute('aria-expanded','true');g.hidden=false;panel.hidden=false}};
-});
-function close(){grp.forEach(x=>{x.c.setAttribute('aria-expanded','false');x.g.hidden=true});panel.hidden=true}
-/* ปุ่มที่เหลือในแถว (ถ้ามีแพ็กอื่นเพิ่มมาทีหลัง) ย้ายไปไว้ท้ายหมวดสุดท้าย */
-[...row.children].forEach(el=>{if(el.tagName==='BUTTON'&&!el.classList.contains('cat'))grp[grp.length-1].g.appendChild(el)});
-row.classList.add('grouped');row.appendChild(cats);row.appendChild(panel);
-})();
-</script>
 </body>
 </html>

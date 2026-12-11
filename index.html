@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>2 too dolls</title>
-<meta name="app-version" content="1.0.37">
+<meta name="app-version" content="1.0.42">
 <meta name="theme-color" content="#ff4fa3">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -42,7 +42,7 @@ background:radial-gradient(circle at 14% 16%,#fff 0 2px,transparent 3px),radial-
 @keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
 #fig.pop{animation:pop .38s ease-out;transform-origin:50% 100%}
 @keyframes pop{40%{transform:scale(1.05,.95)}70%{transform:scale(.98,1.03)}100%{transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){#fig .eyes,#fig.pop{animation:none}}
+#fig .idle{transform-box:view-box;transform-origin:100px 335px;animation:breathe 3.8s ease-in-out infinite}@keyframes breathe{50%{transform:scale(1.007,1.013)}}@media (prefers-reduced-motion:reduce){#fig .eyes,#fig.pop,#fig .idle{animation:none}}
 .tools{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding:6px 8px 0}
 .setbar{display:flex;align-items:center;gap:8px;margin:10px 8px 0;font-size:13px;color:var(--mute)}
 .setbar.hot{color:var(--ink);font-weight:600}
@@ -180,6 +180,73 @@ h1{font-size:22px}
 </main>
 <p id="verline" style="text-align:center;margin:0;padding:0 0 12px;font-size:12px;color:var(--mute)">2 too dolls <span id="ver"></span></p>
 <script>
+/* guard.js — โหลดเป็นไฟล์แรก แสดงกล่องแจ้งเมื่อเกิด error ที่ไม่มีโค้ดส่วนไหนจับไว้ */
+(() => {
+  const errs = [];
+  const IGNORE = /ResizeObserver loop|^Script error\.?$/i;
+  const mine = u => !u || (location.protocol === 'file:' ? !/fonts\.g(oogleapis|static)\.com/.test(u) : u.startsWith(location.origin));
+  const ver = () => document.querySelector('meta[name="app-version"]')?.content || '?';
+  let box = null;
+
+  const act = {
+    reload: () => location.reload(),
+    close: () => { box.remove(); box = null; },
+    async copy(b) {
+      const t = `2 too dolls ${ver()}\n${navigator.userAgent}\n\n${errs.join('\n\n')}`;
+      try { await navigator.clipboard.writeText(t); b.textContent = 'คัดลอกแล้ว ✓'; }
+      catch { prompt('คัดลอกข้อความนี้ส่งให้ผู้พัฒนา', t); }
+    },
+    async fix() {   // ล้างเฉพาะแคชของเกม เซฟใน localStorage ไม่ถูกแตะ
+      try {
+        const regs = await navigator.serviceWorker?.getRegistrations?.() || [];
+        await Promise.all(regs.map(r => r.unregister()));
+        if (window.caches) for (const k of await caches.keys()) if (k.startsWith('2toodolls-')) await caches.delete(k);
+      } catch {}
+      location.reload();
+    },
+  };
+
+  function show() {
+    if (box) { box.querySelector('b').textContent = errs.length; return; }
+    if (!document.body) { document.addEventListener('DOMContentLoaded', show, { once: true }); return; }
+    box = document.createElement('div');
+    box.setAttribute('role', 'alert');
+    box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;padding:12px 14px;border-radius:14px;background:#fff;color:#4a2140;box-shadow:0 6px 24px rgba(80,0,60,.25);font:14px/1.5 system-ui,sans-serif';
+    const css = 'padding:6px 12px;border-radius:99px;border:1px solid #f0b6cf;background:#fff0f6;font:inherit;color:inherit';
+    box.innerHTML = '<p style="margin:0 0 8px">อุ๊ย เกมสะดุดนิดหน่อย (<b></b>) ลองรีโหลดดูนะ เซฟของคุณยังอยู่ครบ</p>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
+      + [['reload', 'รีโหลด'], ['fix', 'ล้างแคชแล้วรีโหลด'], ['copy', 'คัดลอกรายละเอียด'], ['close', 'ปิด']]
+          .map(([a, t]) => `<button data-a="${a}" style="${css}">${t}</button>`).join('')
+      + '</div>';
+    box.querySelector('b').textContent = errs.length;
+    box.onclick = e => { const b = e.target.closest('[data-a]'); if (b) act[b.dataset.a](b); };
+    document.body.appendChild(box);
+  }
+
+  function add(msg, where = '') {
+    msg = String(msg || '');
+    if (!msg || IGNORE.test(msg)) return;
+    errs.push(where ? `${msg}\n  @ ${where}` : msg);
+    if (errs.length > 20) errs.shift();
+    show();
+  }
+
+  addEventListener('error', e => {
+    const t = e.target;
+    if (t && t !== window) {                    // โหลดไฟล์ไม่ได้ (script / css / รูป)
+      const u = t.src || t.href || '';
+      if (u && mine(u)) add('โหลดไฟล์ไม่สำเร็จ', u.replace(location.origin, ''));
+      return;
+    }
+    if (!mine(e.filename)) return;
+    add(e.error?.stack || e.message, e.filename ? `${e.filename.replace(location.origin, '')}:${e.lineno}` : '');
+  }, true);
+  addEventListener('unhandledrejection', e => add(e.reason?.stack || e.reason));
+
+  window.GUARD = { errors: () => [...errs], report: add };
+})();
+</script>
+<script>
 const $=s=>document.querySelector(s);
 const TAG={cute:'คิวต์',cool:'เท่',retro:'วินเทจ',sport:'สปอร์ต',glam:'หรู',street:'สตรีท',minimal:'มินิมอล'};
 const SLOTS=[['hair','ผม','38 20 124 190'],['top','เสื้อ','58 118 84 104'],['outer','เสื้อคลุม','52 118 96 160'],['bottom','ท่อนล่าง','54 178 92 164'],['dress','ชุดเดรส','46 118 108 232'],['shoes','รองเท้า','68 224 64 120'],['legs','ถุงน่อง/ถุงเท้า','54 190 92 150'],['acc','ประดับหัว','34 14 132 126'],['ear','ต่างหู','40 48 120 100'],['eyew','แว่น','56 62 88 56'],['neck','คอ','72 114 56 100'],['bag','กระเป๋า','50 170 46 64'],['hand','มือ','48 130 96 90']];
@@ -301,9 +368,16 @@ const paint=(s,it,ci)=>{
 const PLAID=[['เบจ','#e3cba5','#a0623e'],['แดง','#e46a6a','#8a1f2b'],['เขียว','#a9d6a0','#2f6b3a'],['ฟ้า','#b9cff0','#2f4f8a']];
 
 /* ---------- กางเกงตัดตามเส้นขาจริง: ease = ความหลวม (0 = แนบเนื้อ) ---------- */
-const LEG_O=[[178,27],[188,24.5],[196,20.5],[209,16.5],[225,12],[240,11]],LEG_I=[[181,0],[207,1],[224,3],[240,5.5]];
+const LEG_O=[[178,27.1],[181,27.6],[185,26.5],[190,23.9],[196,20.5],[200,18.6],[205,16.7],[209,15.6],[214,15.3],[225,14.1],[235,11.9],[240,11]],LEG_I=[[181,0],[196,0],[200,3.2],[205,5.2],[209,6.2],[214,7.2],[225,6.6],[240,5.5]];
 const li=(t,y)=>{if(y<=t[0][0])return t[0][1];for(let i=1;i<t.length;i++)if(y<=t[i][0]){const[a,b]=t[i-1],[c,d]=t[i];return b+(d-b)*(y-a)/(c-a)}return t[t.length-1][1]};
 const fx=n=>+n.toFixed(1);
+/* แขนเสื้อที่วิ่งตามแขนจริง (ARMS): tb = [[t,ครึ่งความกว้าง],...] ตั้งแต่ไหล่ (0) ถึงข้อมือ (1) */
+const hwOf=(tb,t)=>{if(t<=tb[0][0])return tb[0][1];for(let i=1;i<tb.length;i++)if(t<=tb[i][0]){const[a,b]=tb[i-1],[c,d]=tb[i];return b+(d-b)*(t-a)/(c-a)}return tb[tb.length-1][1]};
+const armAt=(side,t)=>{const A=ARMS[side],seg=A.slice(1).map((q,i)=>Math.hypot(q[0]-A[i][0],q[1]-A[i][1])),tot=seg.reduce((a,b)=>a+b);let d=tot*Math.min(1,t),i=0;while(i<seg.length-1&&d>seg[i]){d-=seg[i];i++}const u=Math.min(1,d/seg[i]),a=A[i],b=A[i+1],l=seg[i]||1;return[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,(b[0]-a[0])/l,(b[1]-a[1])/l]};
+const SLVD=(side,tb,len=1)=>{const N=18,P=[];for(let n=0;n<=N;n++){const t=len*n/N,q=armAt(side,t);P.push([q[0],q[1],t])}
+ const L=[],R=[];P.forEach((q,i)=>{const a=P[Math.max(0,i-1)],b=P[Math.min(N,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,w=hwOf(tb,q[2]);L.push(fx(q[0]-dy/l*w)+' '+fx(q[1]+dx/l*w));R.push(fx(q[0]+dy/l*w)+' '+fx(q[1]-dx/l*w))});
+ return 'M'+L.join(' L')+' L'+R.reverse().join(' L')+'Z'};
+const SLVX=(side,ts,tb)=>ts.map(t=>{const[x,y,dx,dy]=armAt(side,t),w=hwOf(tb,t);return `M${fx(x-dy*w)} ${fx(y+dx*w)} L${fx(x+dy*w)} ${fx(y-dx*w)}`}).join(' ');
 const lo=(y,e)=>100-(li(LEG_O,y)+e),lin=(y,e)=>100-Math.max(0,li(LEG_I,y)-e*.45);
 const rows=(a,b,st=6)=>{const r=[];for(let y=a;y<b;y+=st)r.push(y);r.push(b);return r};
 const ez=(top,hem,e0,e1,pw)=>y=>e0+(e1-e0)*Math.pow(Math.max(0,(y-top)/(hem-top)),pw);
@@ -940,11 +1014,12 @@ const WIDE=[[110,.72],[136,.74],[150,.68],[166,.56],[178,.67],[190,.82],[206,.84
 const YK=[[100,100],[131,131],[186,201.4],[228,304.3],[250,331.8],[300,394.3]];
 const mapY=y=>y<=131?y:y>=300?394.3+(y-300)*1.25:sLerp(YK,y);
 const bodyMap=(sx,sy)=>(x,y)=>{const Y=mapY(y);return[100+(x-100)*sLerp(WIDE,y)*sx,Y<=131?Y:131+(Y-131)*sy]};
+/* body-v2 */
 /* แขนเรียว: 0 = ไหล่, .5 = ศอก, 1 = ข้อมือ */
 const ARM_W=[[0,7.4],[.12,7],[.4,5.9],[.5,5.6],[.62,6.1],[.8,5.5],[1,4.8]];
 const armTube=(pts,f,k)=>{
  const seg=pts.slice(1).map((q,i)=>Math.hypot(q[0]-pts[i][0],q[1]-pts[i][1]));
- const total=seg.reduce((a,b)=>a+b),N=Math.ceil(total/1.5),P=[];
+ const total=seg.reduce((a,b)=>a+b),N=Math.ceil(total/1.2),P=[];
  for(let n=0;n<=N;n++){
   let d=total*n/N,i=0;
   while(i<seg.length-1&&d>seg[i]){d-=seg[i];i++}
@@ -952,15 +1027,19 @@ const armTube=(pts,f,k)=>{
   const[X,Y]=f(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t);
   P.push([X,Y,sLerp(ARM_W,(i+t)/seg.length)*k]);
  }
- let o='',s='';
- for(let i=1;i<P.length;i++){
-  const[x0,y0,w]=P[i-1],[x1,y1]=P[i],d=`M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}`;
-  o+=`<path d="${d}" stroke-width="${(w+3.4).toFixed(2)}"/>`;
-  s+=`<path d="${d}" stroke-width="${w.toFixed(2)}"/>`;
- }
- return{o,s};
+ /* สร้างขอบซ้าย-ขวาของแขน แล้วปิดหัวท้ายเป็นครึ่งวงกลม */
+ const side=add=>{
+  const L=[],R=[],m=P.length-1;
+  for(let i=0;i<=m;i++){
+   const a=P[Math.max(0,i-1)],b=P[Math.min(m,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,h=(P[i][2]+add)/2,nx=-dy/l*h,ny=dx/l*h;
+   L.push((P[i][0]+nx).toFixed(1)+' '+(P[i][1]+ny).toFixed(1));
+   R.push((P[i][0]-nx).toFixed(1)+' '+(P[i][1]-ny).toFixed(1));
+  }
+  const he=((P[m][2]+add)/2).toFixed(2),hs=((P[0][2]+add)/2).toFixed(2),endR=R[m],R2=R.slice().reverse();
+  return 'M'+L.join('L')+'A'+he+' '+he+' 0 0 0 '+endR+'L'+R2.join('L')+'A'+hs+' '+hs+' 0 0 0 '+L[0]+'Z';
+ };
+ return{o:`<path d="${side(3.6)}"/>`,s:`<path d="${side(0)}"/>`};
 };
-/* เก็บรูปทรงแขนแยกตามรูปร่าง ไม่ต้องคำนวณซ้ำทุกครั้ง */
 const ARM_C=new Map();
 const armTubes=(arms,sx,sy,f)=>{
  const key=sx+','+sy;let v=ARM_C.get(key);
@@ -1061,12 +1140,12 @@ function figure(s,L,m='n',c=col,full=true,own=''){
  const arm=ARMS.map(a=>along(a,1)).join(' ');
  const BODYP="M94 114 H106 V121 Q106 127.5 109.5 130.8 Q112 133.1 116 134.6 Q122.6 136.6 122.5 146 C122.3 151 120.6 154 120.9 160 C121.2 166 125.6 172 127.6 180 C128.1 185.5 119.6 194 115.8 207.5 Q115.1 211 115.3 216 Q114.7 223.5 113.1 229 Q111.6 236 111 240 H105.5 Q106.3 235 106.2 229 Q107 221 107.2 214 Q106.2 208 105 204 Q103.2 198.5 100 196 Q96.8 198.5 95 204 Q93.8 208 92.8 214 Q93 221 93.8 229 Q93.7 235 94.5 240 H89 Q88.4 236 86.9 229 Q85.3 223.5 84.7 216 Q84.9 211 84.2 207.5 C80.4 194 71.9 185.5 72.4 180 C74.4 172 78.8 166 79.1 160 C79.4 154 77.7 151 77.5 146 Q77.4 136.6 84 134.6 Q88 133.1 90.5 130.8 Q94 127.5 94 121Z",FOOT="M89 236 H94.5 Q97 240 96 245 Q94.5 248.5 89.5 248.5 Q84.5 248.5 84 245 Q85.5 240.5 89 236Z M111 236 H105.5 Q103 240 104 245 Q105.5 248.5 110.5 248.5 Q115.5 248.5 116 245 Q114.5 240.5 111 236Z";
  const ol=x=>`<path d="${x}" fill="none" stroke="${OL}" stroke-width="3.7"/>`,fl=(x,sh)=>`<path d="${x}" fill="${sk}" stroke="${sh?sk:'none'}" stroke-width="0"/>`;
- const HND=['<ellipse cx="65.5" cy="186" rx="5.2" ry="7" transform="rotate(12 65.5 186)"','<ellipse cx="119.5" cy="174.5" rx="5" ry="6.8" transform="rotate(58 119.5 174.5)"'];
+ const HND=['<path d="M62 180.2 Q59.6 186.8 60.9 191.4 Q63.8 194.2 67.5 192.8 Q70.2 190.1 70.5 186.6 Q73.5 186.7 73.3 184.2 Q72.8 182.4 70.9 182.7 Q71.3 180.1 67 179 Q63.1 178.3 62 180.2Z"','<ellipse cx="119.5" cy="174.5" rx="5" ry="6.8" transform="rotate(58 119.5 174.5)"'];
  const tint=(x,y,rx,ry)=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${sd}" fill-opacity=".22" stroke="none"/>`;
  /* ผิวทั้งตัววาดเป็นก้อนเดียว: เส้นขอบก่อน แล้วลงสีทับ ข้อต่อจะเชื่อมกันไม่มีรอยตัด */
  const AT=armTubes(ARMS,sx,sy,f);
- const armO=`<g fill="none" stroke="${OL}" stroke-linecap="round">${AT.o}</g>`;
- const armF=`<g fill="none" stroke="${sk}" stroke-linecap="round">${AT.s}</g>`;
+ const armO=`<g fill="${OL}" stroke="none">${AT.o}</g>`;
+ const armF=`<g fill="${sk}" stroke="none">${AT.s}</g>`;
  const CLAV=`<path d="M97 135.5 Q91 136.4 86.5 137.8 M103 135.5 Q109 136.4 113.5 137.8" stroke="${sd}" stroke-width="1.1" stroke-opacity=".7" stroke-linecap="round" fill="none"/>`;
  const skinO=ol(BODYP)+ol(FOOT);
  /* เงานุ่มต่อเนื่อง: วาดในกรอบรูปร่างลำตัว (clip) เพื่อไม่ให้ล้นขอบ ไล่โทนที่ท้อง เอว สะโพก และง่ามขา */
@@ -1124,7 +1203,7 @@ function pop(){const f=$('#fig');f.classList.remove('pop');void f.getBoundingCli
 function drawStage(){
  const f=$('#fig'),sy=TALL[look.height][1];
  f.setAttribute('viewBox',`34 ${(14-(1.12-sy)*201).toFixed(1)} 132 344`); // กรอบคงที่ เท้าอยู่ระดับเดียวกัน
- f.innerHTML=figure(sel,look,mood,col,true,THEMES[ti].hair);
+ f.innerHTML='<g class="idle">'+figure(sel,look,mood,col,true,THEMES[ti].hair)+'</g>';
 }
 function drawOrder(){
  const t=THEMES[ti];document.documentElement.style.setProperty('--accent',t.color);
@@ -3169,8 +3248,15 @@ D('เดรสแขนพองคอร์เซ็ต','a puff-sleeve off-sh
  (a,b,c)=>B('M76 136 Q54 126 48 148 Q50 166 66 162 Q70 150 76 144Z',a)+S('M74 134 Q100 128 126 134',b,3)+P('M77 138 Q100 148 123 138 L121 168 H79Z',a)+S('M100 146 V166 M92 150 L108 160 M108 150 L92 160',c,1)+P('M78 164 H122 L138 228 Q100 236 62 228Z',b)+S('M66 222 Q100 230 134 222',a,2)+DT([[88,190],[112,196],[96,214],[78,208],[122,216]],2,c,'stroke="none"'));
 D('ชุดนอนระบายผูกโบว์','a ruffled babydoll pajama dress with a bow','cute retro',[['ฟ้าเทอร์ควอยซ์','#4aa3b5','#fffaf0'],['เหลืองมัสตาร์ด','#f0b429','#fffaf0'],['ชมพูพีช','#f2c9c0','#fffaf0'],['ม่วงดอกไม้','#c9a8e8','#fffaf0']],
  (a,b)=>B('M74 134 Q56 126 54 144 Q60 152 72 150Z',a)+P('M76 136 Q100 150 124 136 L122 160 H78Z',a)+P('M78 158 H122 L138 222 Q100 230 62 222Z',a)+P('M60 218 Q100 228 140 218 L143 232 Q100 242 57 232Z',a)+S('M62 224 Q100 234 138 224',b,1.4)+bow(100,150,b,1.1)+P('M96 152 L94 178 L99 178Z M104 152 L106 178 L101 178Z',b));
+const TART=(b,c)=>{const L=y=>78-20*(y-166)/62,xt=t=>78+44*t,ht=t=>58+84*t,W='fill-opacity=".5" stroke="none"';let q='';
+ [178,198,216].forEach(y=>{q+=P(`M${fx(L(y-2.5))} ${y-2.5} H${fx(200-L(y-2.5))} L${fx(200-L(y+2.5))} ${y+2.5} H${fx(L(y+2.5))}Z`,c,W)});
+ [.16,.5,.84].forEach(t=>{const w=.05;q+=P(`M${fx(xt(t-w))} 166 L${fx(xt(t+w))} 166 L${fx(ht(t+w))} 228 L${fx(ht(t-w))} 228Z`,c,W)});
+ [171,189,207,223].forEach(y=>{q+=S(`M${fx(L(y)+1)} ${y} H${fx(200-L(y)-1)}`,b,1.1,'stroke-opacity=".85"')});
+ [.04,.33,.67,.96].forEach(t=>{q+=S(`M${fx(xt(t))} 167 L${fx(ht(t))} 228`,b,1.1,'stroke-opacity=".85"')});
+ q+=P('M80 149 H120 V153 H80Z M80 159 H120 V163 H80Z M87.5 146 H92.5 V167 H87.5Z M107.5 146 H112.5 V167 H107.5Z',c,W)+S('M80 156 H120 M100 146 V167',b,1,'stroke-opacity=".85"');
+ return q};
 D('เดรสสายผูกลายสก็อตลูกไม้','a tie-strap plaid sundress with lace trim','cute retro minimal',[['ฟ้ากิงแฮม','#bcd7ee','#fdfdfd','#8fb6d9'],['เขียวสก็อต','#cfe0b8','#fff7e6','#5f9a5e'],['กรมสก็อต','#46506e','#fdfdfd','#8a93ad'],['ดำลายดอก','#2b2233','#fdfdfd','#e07aae']],
- (a,b,c)=>S('M80 140 L78 120 M120 140 L122 120',b,2.2)+P('M76 138 Q100 148 124 138 L122 168 H78Z',a)+P('M72 134 Q100 150 128 134 Q100 158 72 134Z',b)+P('M78 166 H122 L142 228 Q100 236 58 228Z',a)+S('M72 190 H128 M66 210 H134 M90 168 L84 230 M110 168 L116 230',c,1,'stroke-opacity=".7"')+P('M80 168 L122 190 L118 214 L82 192Z',b)+P('M56 224 Q100 234 144 224 L146 233 Q100 243 54 233Z',b));
+ (a,b,c)=>S('M80 140 L78 120 M120 140 L122 120',b,2.2)+P('M76 138 Q100 148 124 138 L122 168 H78Z',a)+P('M72 134 Q100 150 128 134 Q100 158 72 134Z',b)+P('M78 166 H122 L142 228 Q100 236 58 228Z',a)+TART(b,c)+P('M56 224 Q100 234 144 224 L146 233 Q100 243 54 233Z',b));
 D('เดรสเอี๊ยมเชิ้ตเข็มขัด','a belted pinafore dress over a white collared shirt','minimal school',[['เทาเข้ม','#4a4a58','#fdfdfd','#2b2233'],['กรมน้ำเงิน','#2f3f6b','#fdfdfd','#c9a24a'],['น้ำตาลช็อก','#6b4a3a','#f3e8d8','#3b2a20'],['เทาฟ้า','#8896ad','#fdfdfd','#fdfdfd']],
  (a,b,c)=>B('M72 134 L52 192 L62 196 L78 150Z',b)+B('M100 134 L90 126 L86 138 L96 144Z',b)+P('M78 138 H122 L123 166 L132 228 H68 L77 166Z',a)+P('M96 192 L100 228 L104 192Z',b)+P('M77 164 H123 V170 H77Z',c)+P('M96 163 H104 V171 H96Z','#f0c94a','stroke-width="1"'));
 D('เดรสเชิ้ตพลีทเข็มขัด','a button-up shirt dress with a pleated skirt and belt','cool minimal cute',[['ครีม','#f0dcc4','#c9a24a','#d8bfa0'],['เทาลายสก็อต','#c9c9d4','#c9a24a','#8f8fa3'],['ดำ','#2b2233','#c9a24a','#4a3f55'],['แดงสก็อต','#a3263b','#c9a24a','#5a1424']],
@@ -3244,7 +3330,7 @@ D('บิกินี่กิงแฮมโบว์ฟ้า','a yellow gingh
 D('บิกินี่จุดระบายสองชั้น','a cream polka-dot halter bikini with a frilled top and a tiered ruffle skirt bottom','cute retro',[['ครีมจุดดำ','#f7f0d6','#2b2233'],['ชมพูจุดขาว','#ffb3cf','#fdfdfd'],['ฟ้าจุดขาว','#8fd3f0','#fdfdfd'],['ขาวจุดแดง','#fdfdfd','#c0273d']],
  (a,b)=>SB('M86 145 L97 130',a,1.5)+B('M83.5 143.5 L99.5 158.5 Q91 160.5 84.5 157.5 Q79.5 155 79.5 151.5 Q80.5 147 83.5 143.5Z',a)+S('M80 162 Q88 168 97 164 M103 164 Q112 168 120 162',a,2)+S('M96 162 L100 172 L104 162',a,1.2)+DT([[85,152],[92,157],[88,162],[115,152],[108,157],[112,162]],1,b,'stroke="none"')+P('M76 172 H124 V182 H76Z',a)+P('M72 182 H128 L134 196 Q100 202 66 196Z',a)+P('M68 194 Q100 202 132 194 L138 208 Q100 216 62 208Z',a)+S('M66 198 Q100 206 134 198',b,.8,'stroke-opacity=".5"')+DT([[84,177],[96,177],[108,177],[118,177],[80,189],[96,191],[112,189],[88,203],[104,205],[120,202]],1,b,'stroke="none"'));
 D('ชุดไหมพรมลายทางเปิดไหล่+บ็อกเซอร์ดอกไม้','a sheer striped off-shoulder knit sweater with a yellow neckline over turquoise boyshorts with a flower','cute fresh',[['ฟ้าครีม','#a9dcee','#fff6e0','#ffe14a','#4fc3d9'],['ชมพูครีม','#f9c6d8','#fff6e0','#ffe14a','#ff9ac2'],['เขียวมินต์','#bfe6cf','#fff6e0','#ffe14a','#59c9a5'],['ม่วงครีม','#d9c8f2','#fff6e0','#ffd24f','#9b8be0']],
- (a,b,c,d)=>P('M76 178 H124 L127 200 Q114 203 101 201 Q86 203 73 200Z',d)+S('M100 178 V190',a,1)+C(113,190,4,'#fff')+C(117,186,2.5,c)+B('M52 188 L70 196 L67 205 L49 197Z',a,'fill-opacity=".9"')+P('M72 137 Q100 150 128 137 L146 190 L130 196 L124 168 L122 180 H78 L76 168 L70 196 L54 190Z',a,'fill-opacity=".8"')+S('M66 156 H134 M62 168 H138 M60 180 H140 M74 146 H126',b,2,'stroke-opacity=".75"')+S('M72 137 Q100 150 128 137',c,3.2));
+ (a,b,c,d)=>{const K=[[0,5.2],[.5,4.8],[.85,5.4],[1,6.8]],T=[.16,.32,.5,.68,.84];return P('M76 178 H124 L127 200 Q114 203 101 201 Q86 203 73 200Z',d)+S('M100 178 V190',a,1)+C(113,190,4,'#fff')+C(117,186,2.5,c)+P(SLVD(0,K),a,'fill-opacity=".8"')+P(SLVD(1,K),a,'fill-opacity=".8"')+P('M72 137 Q100 150 128 137 L124 168 L122 180 H78 L76 168Z',a,'fill-opacity=".8"')+S('M77 146 H123 M77 156 H123 M77 166 H123 M78 176 H122',b,2,'stroke-opacity=".75"')+S(SLVX(0,T,K)+' '+SLVX(1,T,K),b,2,'stroke-opacity=".75"')+S(SLVX(0,[.94],K)+' '+SLVX(1,[.94],K),c,2.6)+S('M72 137 Q100 150 128 137',c,3.2);});
 D('ชุดนางฟ้าดอกลิลลี่','a cream bandeau with a flower and tassel plus a ruffled lace skirt with pink lilies','fantasy cute',[['ชมพูครีม','#f6ead8','#f08fb7','#f9c6d8'],['ม่วงลาเวนเดอร์','#efe6fa','#b78ae8','#d9c8f2'],['ฟ้าครีม','#f1f6fb','#7fb6e6','#cfe2f5'],['ส้มพีช','#fbeadb','#ff9a6b','#ffd0b0']],
  (a,b,c)=>P('M78 146 Q100 141 122 146 L121 163 Q100 167 79 163Z',a)+S('M80 152 Q100 148 120 152',b,.8,'stroke-opacity=".6"')+P('M96 158 L104 158 L106 186 L94 186Z',a,'fill-opacity=".9"')+S('M98 160 V185 M102 160 V185',b,.7,'stroke-opacity=".5"')+P('M74 176 H126 L136 206 L128 218 L118 200 L104 210 L92 198 L78 218 L66 206Z',a,'data-r="0"')+P('M80 178 H120 L118 196 Q100 202 82 196Z',c)+S('M76 177 Q100 185 124 177','#e3b64a',1.2)+DT([[88,189],[111,187],[100,194]],2,b,'stroke="none"')+FL(100,154,6,b,'#ffd24f')+FL(80,183,5,b,'#ffd24f'));
 D('ชุดโบฮีเมียนสุดเกาะผ้าถัก+กระโปรงอสมมาตร','a beaded crochet tube top with tassels and a layered asymmetric boho skirt','fantasy retro cool',[['ครีมมอคค่า','#f3ead6','#8a6a50','#b79a8e','#d8c4a8'],['ขาวเซจ','#f7f4ea','#6f8a66','#a9b99a','#d6dfc7'],['ครีมชมพู','#f9ecec','#a05a6a','#d9a6b0','#efd3d6'],['ครีมกรม','#f1eee6','#2f3f6b','#7f8fb0','#c7d0e0']],
@@ -3648,7 +3734,7 @@ M.reg('duo','คู่เพื่อน',function on(){
 <style>
 /* ================= ของหายาก + ตู้สุ่ม + เหรียญตรา ================= */
 .it{position:relative}
-.it .rk{position:absolute;top:6px;right:6px;font-size:11px;line-height:1.5;background:#2b1b33;color:#fff;border-radius:10px;padding:0 7px;z-index:1}
+.it .rk{position:absolute;top:6px;left:6px;font-size:11px;line-height:1.5;background:#2b1b33;color:#fff;border-radius:10px;padding:0 7px;z-index:1}
 .it .rk.o{background:#f0b429;color:#3b2a00}
 .it.lk5 svg{filter:grayscale(.75) opacity(.5)}
 .it.sr5{border-color:#f0b429}
@@ -3832,11 +3918,11 @@ M.reg('duo','คู่เพื่อน',function on(){
     for (let i=0;i<L.length&&left>0;i++){ const t=Math.min(1,left/L[i]); o.push([r1(p[i][0]+(p[i+1][0]-p[i][0])*t), r1(p[i][1]+(p[i+1][1]-p[i][1])*t)]); left-=L[i]; } return o; };
   const sl = (c,f,w=8) => { const d=AR.map(a=>'M'+walk(a,f).map(q=>q.join(' ')).join(' L')).join(' '), k='stroke-linecap="round" stroke-linejoin="round"'; return S(d,OLc,w+3,k)+S(d,c,w,k); };
   const tip = f => AR.map(a => walk(a,f).pop());
-  const BL = 'M79 136 Q64 142 56 164 Q52 180 57 192 Q67 196 74 188 Q76 172 82 156Z';
-  const BR = 'M121 136 Q136 142 144 160 Q148 172 142 182 Q132 185 126 177 Q122 164 118 156Z';
+  const BELL = [[0,5.4],[.4,6.4],[.75,8.4],[1,10.6]];
+  const BL = SLVD(0,BELL), BR = SLVD(1,BELL);
 
   /* ขา (ถุงน่อง/ถุงเท้า) */
-  const LY=[181,196,209,225,240], LO=[73.5,78.5,84,88,89], LI=[100,100.3,98.8,97,94.5];
+  const LY=[181,196,209,225,240], LO=[72.4,79.5,84.4,85.9,89], LI=[100,100,93.8,93.4,94.5];
   const lx = (y,A) => { for (let i=0;i<4;i++) if (y<=LY[i+1]) { const t=(y-LY[i])/(LY[i+1]-LY[i]); return A[i]+(A[i+1]-A[i])*t; } return A[4]; };
   const mid = y => (lx(y,LO)+lx(y,LI))/2;
   const myBand = (y0,y1,e=.5) => { const ys=[y0,...LY.filter(y=>y>y0&&y<y1),y1];
@@ -4163,11 +4249,11 @@ M.reg('duo','คู่เพื่อน',function on(){
     for (let i=0;i<L.length&&left>0;i++){ const t=Math.min(1,left/L[i]); o.push([r1(p[i][0]+(p[i+1][0]-p[i][0])*t), r1(p[i][1]+(p[i+1][1]-p[i][1])*t)]); left-=L[i]; } return o; };
   const sl = (c,f,w=8) => { const d=AR.map(a=>'M'+walk(a,f).map(q=>q.join(' ')).join(' L')).join(' '), k='stroke-linecap="round" stroke-linejoin="round"'; return S(d,OLc,w+3,k)+S(d,c,w,k); };
   const tip = f => AR.map(a => walk(a,f).pop());
-  const BL = 'M79 136 Q64 142 56 164 Q52 180 57 192 Q67 196 74 188 Q76 172 82 156Z';
-  const BR = 'M121 136 Q136 142 144 160 Q148 172 142 182 Q132 185 126 177 Q122 164 118 156Z';
+  const BELL = [[0,5.4],[.4,6.4],[.75,8.4],[1,10.6]];
+  const BL = SLVD(0,BELL), BR = SLVD(1,BELL);
 
   /* ขา (ถุงน่อง/ถุงเท้า) */
-  const LY=[181,196,209,225,240], LO=[73.5,78.5,84,88,89], LI=[100,100.3,98.8,97,94.5];
+  const LY=[181,196,209,225,240], LO=[72.4,79.5,84.4,85.9,89], LI=[100,100,93.8,93.4,94.5];
   const lx = (y,A) => { for (let i=0;i<4;i++) if (y<=LY[i+1]) { const t=(y-LY[i])/(LY[i+1]-LY[i]); return A[i]+(A[i+1]-A[i])*t; } return A[4]; };
   const mid = y => (lx(y,LO)+lx(y,LI))/2;
   const myBand = (y0,y1,e=.5) => { const ys=[y0,...LY.filter(y=>y>y0&&y<y1),y1];
@@ -4410,9 +4496,9 @@ M.reg('duo','คู่เพื่อน',function on(){
 
   mk('top','เสื้อแขนพองบลูสโบโฮปักคอ','a puff-sleeve boho blouse with embroidered neckline','โบฮีเมียน วินเทจ โรแมนติก',
    [['ครีม','#f3ead6','#d6703a','#7fb87a'],['ขาว','#fdfbff','#f29ab8','#7fb87a'],['น้ำเงิน','#2f4a7a','#f2c94c','#fdfbff'],['เขียวเสจ','#a8c3a0','#fdfbff','#e0569a']],
-   (a,b,c)=>P(BL,a)+P(BR,a)+P('M77 134 Q100 128 123 134 L127 172 H73Z',a)+S('M84 134 Q100 146 116 134',b,1.4,'stroke-dasharray="1.6 2"')
+   (a,b,c)=>{const PUF=[[0,5.2],[.2,7.8],[.42,8.2],[.6,5.6],[.88,5.2],[1,6.2]];return P(SLVD(0,PUF),a)+P(SLVD(1,PUF),a)+P('M77 134 Q100 128 123 134 L127 172 H73Z',a)+S('M84 134 Q100 146 116 134',b,1.4,'stroke-dasharray="1.6 2"')
      +fl(100,147,2.2,b,'#f2c94c')+fl(90,144,1.7,b,'#f2c94c')+fl(110,144,1.7,b,'#f2c94c')+P('M96 150 Q93 154 90 152 Q93 148 96 150Z M104 150 Q107 154 110 152 Q107 148 104 150Z',c,NO)
-     +S('M58 186 Q66 190 74 187 M142 180 Q134 184 126 180',b,1.4,'stroke-dasharray="1.6 2"'));
+     +S(SLVX(0,[.9],PUF)+' '+SLVX(1,[.9],PUF),b,1.4,'stroke-dasharray="1.6 2"');});
 
 })();
 </script>
@@ -4490,15 +4576,31 @@ function openLock(k,i){
 
 /* ---------- ตู้สุ่ม ---------- */
 const COST=40;
+const ODDS = {
+  crown: 0.10,     // โอกาสได้ 👑 ต่อครั้ง
+  star: 0.20,      // โอกาสได้ ★ ต่อครั้ง (เท่าของเดิม อยากได้ 30% แก้เป็น 0.30)
+  pity: 10,        // การันตีได้ ★ ขึ้นไป เมื่อสุ่มครบกี่ครั้ง
+  crownPity: 40,   // ใหม่: การันตีได้ 👑 เมื่อสุ่มครบกี่ครั้ง
+};
 function pullOnce(){
- ST.pity++;
- const p1=R1.filter(([k,i])=>!owned(k,i)),p2=R2.filter(([k,i])=>!owned(k,i));
- const roll=Math.random();
- let kind=roll<.10&&p2.length?2:(roll<.3||ST.pity>=10)&&p1.length?1:0;
- if(kind===2&&!p2.length)kind=p1.length?1:0;
- if(kind){const pool=kind===2?p2:p1,[k,i]=pool[Math.floor(Math.random()*pool.length)];grant(k,i);ST.pity=0;return{k,i,kind}}
- const back=12+Math.floor(Math.random()*19);coins+=back;return{back,kind:0};
+  ST.pity = (ST.pity || 0) + 1;
+  ST.pity2 = (ST.pity2 || 0) + 1;
+  const p1 = R1.filter(([k,i]) => !owned(k,i)), p2 = R2.filter(([k,i]) => !owned(k,i));
+  const roll = Math.random();
+  let kind = 0;
+  if (p2.length && (roll < ODDS.crown || ST.pity2 >= ODDS.crownPity)) kind = 2;
+  else if (p1.length && (roll < ODDS.crown + ODDS.star || ST.pity >= ODDS.pity)) kind = 1;
+  else if (p2.length && ST.pity >= ODDS.pity) kind = 2;        // ★ หมดแล้ว ครบ pity ให้ 👑 แทน
+  if (kind) {
+    const pool = kind === 2 ? p2 : p1, [k,i] = pool[Math.floor(Math.random() * pool.length)];
+    grant(k,i); ST.pity = 0; if (kind === 2) ST.pity2 = 0;
+    return { k, i, kind };
+  }
+  const back = 12 + Math.floor(Math.random() * 19); coins += back;
+  return { back, kind: 0 };
 }
+window.gachaInfo = () => `👑 ${Math.round(ODDS.crown * 100)}% · ★ ${Math.round(ODDS.star * 100)}%`
+  + ` · การันตี ★ อีก ${ODDS.pity - (ST.pity || 0)} ครั้ง · การันตี 👑 อีก ${ODDS.crownPity - (ST.pity2 || 0)} ครั้ง`;
 let gBusy=false,gTok=0,gTab='pull',gFil=2,gT=[];
 const gClear=()=>{gT.forEach(clearTimeout);gT=[]};
 const gReduce=()=>{try{return matchMedia('(prefers-reduced-motion:reduce)').matches}catch(e){return false}};
@@ -4563,7 +4665,7 @@ function renderGacha(res,play){
     <button class="gbtn g1${coins<COST?' poor':''}" data-p1><b>สุ่ม 1 ครั้ง</b><span>🪙 ${COST}</span></button>
     <button class="gbtn g10${coins<COST*9?' poor':''}" data-p10><em>ถูกกว่า</em><b>สุ่ม 10 ครั้ง</b><span>🪙 ${COST*9}</span></button>
    </div>
-   <div class="gpity"><div class="gbar"><i style="width:${Math.min(100,ST.pity*10)}%"></i></div><small>ลุ้นของหายาก ${ST.pity}/10 · ถึงครั้งที่ 10 ได้แน่นอน</small></div>
+   <div class="gpity"><div class="gbar"><i style="width:${Math.min(100,ST.pity*100/ODDS.pity)}%"></i></div><small>ลุ้นของหายาก ${ST.pity}/${ODDS.pity} · ถึงครั้งที่ ${ODDS.pity} ได้แน่นอน · 👑 การันตีอีก ${Math.max(0,ODDS.crownPity-(ST.pity2||0))} ครั้ง</small></div>
    <p class="gnote">หายาก ★ เหลือ ${left1}/${R1.length} · สุดหายาก 👑 เหลือ ${left2}/${R2.length}</p>
    <button class="sm gskip" hidden>ข้ามอนิเมชัน ⏭</button>
    <div class="gres gcs${res&&res.length===1?' one':''}" id="gres" hidden>${res?res.map(gcard).join(''):''}</div>`;
@@ -5069,6 +5171,312 @@ M.reg('runway','รันเวย์',function on(){
 .catp[hidden]{display:none}
 .catp .sm{flex:1 1 auto;white-space:nowrap;padding:6px 12px}
 </style>
+<style>
+/* extras.css — สไตล์ฟีเจอร์ใหม่ v1.0.38 */
+#tools .sm:disabled,#toolsL .sm:disabled{opacity:.4;cursor:default}
+/* แถบปุ่มเครื่องมือ: ย่อให้เล็ก วางเป็นแถวใต้ตัวละคร ไม่ลอยทับส่วนอื่น */
+/* ขวา: สุ่มชุด ล้างชุด เงา (เหมือนเดิม แต่ตัวเล็กลง) · ซ้าย: เสียง ย้อนกลับ ทำซ้ำ */
+#tools,#toolsL{position:absolute!important;top:6px;z-index:2;display:flex;flex-direction:column!important;gap:4px;padding:0!important;margin:0;width:auto}
+#tools{right:6px;left:auto;align-items:flex-end}
+#toolsL{left:6px;align-items:flex-start}
+#tools .sm,#toolsL .sm{flex:0 0 auto;min-height:26px;min-width:0;padding:2px 9px;font-size:11.5px;line-height:1.2;white-space:nowrap}
+#toolsL .sm{min-width:28px;padding:2px 6px;font-size:13px}
+@media (max-height:720px){#tools,#toolsL{flex-direction:row!important;flex-wrap:nowrap}#tools .sm,#toolsL .sm{min-height:24px;font-size:11px}#toolsL .sm{font-size:12px}}
+:focus-visible{outline:3px solid #ff4fa3;outline-offset:2px}
+@media (pointer:coarse){.finder .sm{min-height:44px;min-width:44px}#tools .sm,#toolsL .sm{min-height:30px}}
+
+.finder{display:flex;gap:6px;margin:0 0 8px}
+.finder input{flex:1;min-width:0;padding:8px 12px;border-radius:999px;border:2px solid #f3c6da;background:#fff;font:inherit}
+.finder .sm[aria-pressed="true"]{background:#ff4fa3;color:#fff}
+#grid .it{position:relative}
+#grid .it.f-hide{display:none!important}
+#grid .fav{position:absolute;top:2px;right:4px;z-index:2;padding:4px;font-size:16px;line-height:1;color:#ff4fa3;cursor:pointer}
+
+.ev-banner{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:8px 12px;background:linear-gradient(90deg,#ffd6e7,#e6dcff);font-weight:600}
+.ev-fx{position:fixed;inset:0;z-index:40;overflow:hidden;pointer-events:none}
+.ev-fx span{position:absolute;top:-40px;font-size:22px;opacity:.75;animation:evfall linear infinite}
+@keyframes evfall{to{transform:translateY(110vh) rotate(360deg)}}
+
+.upd{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:999px;background:#fff;color:#4a2140;box-shadow:0 6px 24px rgba(80,0,60,.25);font-weight:600;white-space:nowrap}
+</style>
+<script>
+/* hooks.js — โหลดก่อน core.js (ค้นหาฟังก์ชันตอนเรียกใช้ จึงโหลดก่อนได้)
+   ใช้แทน const wrapPost / wrapPre เดิมใน core.js ซึ่งต้องลบออก */
+(() => {
+  const missing = new Set();
+  const safe = (fn, tag) => { try { return fn(); } catch (err) { console.error('[pack]', tag, err); } };
+  const grab = n => {
+    const f = window[n];
+    if (typeof f === 'function') return f;
+    missing.add(n);
+    console.warn('[pack] ไม่พบฟังก์ชัน', n);
+    return null;
+  };
+
+  window.wrapPost = (n, after) => { const f = grab(n); if (!f) return;
+    window[n] = function () { const r = f.apply(this, arguments); safe(after, n); return r; }; };
+  window.wrapPre = (n, before) => { const f = grab(n); if (!f) return;
+    window[n] = function () { safe(before, n); return f.apply(this, arguments); }; };
+  window.wrapFn = window.wrapPost;
+
+  const bus = {};
+  window.Hooks = {
+    on(ev, fn) { (bus[ev] ||= []).push(fn); },
+    emit(ev, ...a) { (bus[ev] || []).forEach(fn => safe(() => fn(...a), ev)); },
+    missing: () => [...missing],
+    _grab: grab,
+  };
+})();
+</script>
+<script>
+/* migrate.js — อัปเกรดข้อมูลเซฟเก่าให้ตรงกับรูปแบบปัจจุบัน */
+(() => {
+  if (typeof store !== 'object' || !store) return;
+  const CURRENT = 1;
+  const steps = {
+    1: s => { /* v0 → v1: ยังไม่เปลี่ยนรูปแบบ แค่ติดเลขเวอร์ชัน */ },
+    // 2: s => { s.wardrobe = s.owned || []; delete s.owned; },   ← ตัวอย่างในอนาคต
+  };
+  let v = store.v | 0;
+  while (v < CURRENT) { v++; try { steps[v]?.(store); } catch (e) { console.error('[migrate]', v, e); } }
+  if (store.v !== CURRENT) { store.v = CURRENT; save(); }
+})();
+</script>
+<script>
+/* 14-sound.js — เสียงประกอบที่สังเคราะห์ด้วย Web Audio ไม่ต้องใช้ไฟล์เสียง */
+(() => {
+  let ac = null;
+  const enabled = () => store.sfx !== false;
+  function audio() {
+    if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ac = new A(); }
+    if (ac.state === 'suspended') ac.resume();
+    return ac;
+  }
+  function tone(freq, at, dur, type = 'sine', vol = .1, to) {
+    const a = audio(); if (!a) return;
+    const t = a.currentTime + at, o = a.createOscillator(), g = a.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + .01);
+    g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + .03);
+  }
+  const SOUNDS = {
+    pick:    () => tone(660, 0, .09, 'triangle', .09, 990),
+    tick:    () => tone(520, 0, .05, 'sine', .05),
+    shuffle: () => [0, 1, 2, 3].forEach(i => tone(420 + i * 110, i * .05, .06, 'square', .03)),
+    clear:   () => tone(520, 0, .16, 'sine', .07, 200),
+    send:    () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .08, .2, 'triangle', .09)),
+    snap:    () => { tone(1800, 0, .03, 'square', .04); tone(900, .05, .05, 'square', .03); },
+  };
+  window.SFX = name => { if (enabled()) try { SOUNDS[name]?.(); } catch {} };
+
+  const tools = document.getElementById('tools');
+  if (tools) {
+    const b = document.createElement('button');
+    b.className = 'sm'; b.id = 'sfx';
+    const ui = () => {
+      b.textContent = enabled() ? '🔊' : '🔇';
+      b.setAttribute('aria-pressed', enabled());
+      b.setAttribute('aria-label', enabled() ? 'ปิดเสียง' : 'เปิดเสียง');
+    };
+    b.onclick = () => { store.sfx = !enabled(); save(); ui(); SFX('tick'); };
+    ui(); tools.appendChild(b);
+  }
+
+  // จับคลิกแบบ capture เพื่อให้มีเสียงแม้ปุ่มจะหยุด event ไว้เอง
+  const MAP = { rnd: 'shuffle', clr: 'clear', go: 'send', shot: 'snap', snap3: 'snap', undo: 'tick', redo: 'tick' };
+  document.addEventListener('click', e => {
+    const t = e.target.closest('button, .it, [role="button"]'); if (!t) return;
+    if (t.classList.contains('fav')) return SFX('tick');
+    if (t.closest('#grid')) return SFX('pick');
+    if (t.closest('#tabs, #colors')) return SFX('tick');
+    if (MAP[t.id]) SFX(MAP[t.id]);
+  }, true);
+})();
+</script>
+<script>
+/* 15-undo.js — ย้อนกลับ/ทำซ้ำการแต่งตัว (ปุ่ม ↶ ↷ หรือ Ctrl+Z / Ctrl+Y) */
+(() => {
+  const tools = document.getElementById('tools'); if (!tools) return;
+  const mk = (id, txt, label) => {
+    const b = document.createElement('button');
+    b.className = 'sm'; b.id = id; b.textContent = txt; b.title = label; b.setAttribute('aria-label', label);
+    tools.appendChild(b); return b;
+  };
+  const bUndo = mk('undo', '↶', 'ย้อนกลับ'), bRedo = mk('redo', '↷', 'ทำซ้ำ');
+  const past = [], future = [], MAX = 50;
+  const isDone = () => { try { return !!done; } catch { return false; } };
+  const snap = () => JSON.stringify({ sel, col });
+  let cur = snap(), who = ti, busy = false;
+
+  const ui = () => { bUndo.disabled = isDone() || !past.length; bRedo.disabled = isDone() || !future.length; };
+
+  Hooks.on('after:refresh', () => {
+    if (!busy) {
+      if (who !== ti) { past.length = 0; future.length = 0; who = ti; cur = snap(); }   // ลูกค้าใหม่ เริ่มนับใหม่
+      const s = snap();
+      if (s !== cur) { past.push(cur); if (past.length > MAX) past.shift(); future.length = 0; cur = s; }
+    }
+    ui();
+  });
+
+  function step(from, to) {
+    if (isDone() || !from.length) return;
+    to.push(cur); cur = from.pop();
+    const s = JSON.parse(cur);
+    Object.assign(sel, s.sel); Object.assign(col, s.col);
+    busy = true; try { refresh(); } finally { busy = false; }
+    ui();
+  }
+  bUndo.onclick = () => step(past, future);
+  bRedo.onclick = () => step(future, past);
+
+  document.addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || e.target.closest('input, textarea, [contenteditable]')) return;
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); step(past, future); }
+    else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); step(future, past); }
+  });
+  ui();
+})();
+</script>
+<script>
+/* 16-finder.js — ค้นหาไอเทมตามชื่อ และกด ♡ เพื่อเก็บไอเทมที่ชอบ */
+(() => {
+  const grid = document.getElementById('grid'); if (!grid) return;
+  const bar = document.createElement('div');
+  bar.className = 'finder';
+  bar.innerHTML = '<input type="search" placeholder="ค้นหาไอเทม…" aria-label="ค้นหาไอเทม" enterkeyhint="search">'
+    + '<button class="sm" type="button" aria-pressed="false">♡ ที่ชอบ</button>';
+  grid.before(bar);
+  const input = bar.querySelector('input'), favBtn = bar.querySelector('button');
+  let onlyFav = false;
+
+  const favs = () => (store.fav ||= {});
+  const keyOf = i => `${tab}:${ITEMS[tab]?.[i]?.n}`;
+  const norm = s => String(s || '').toLowerCase().replace(/\s+/g, '');
+
+  function apply() {
+    const q = norm(input.value), F = favs();
+    grid.querySelectorAll('.it[data-i]').forEach(b => {
+      const i = +b.dataset.i, it = ITEMS[tab]?.[i];
+      if (!(i >= 0) || !it) return;
+      let h = b.querySelector('.fav');
+      if (!h) { h = document.createElement('span'); h.className = 'fav'; h.setAttribute('role', 'button'); b.appendChild(h); }
+      const on = !!F[keyOf(i)];
+      h.textContent = on ? '♥' : '♡';
+      h.setAttribute('aria-label', on ? 'เลิกชอบ' : 'ชอบ');
+      b.classList.toggle('f-hide', !!(q && !norm(it.n).includes(q)) || (onlyFav && !on));
+    });
+  }
+
+  grid.addEventListener('click', e => {           // กดหัวใจแล้วต้องไม่ใส่ไอเทม
+    const h = e.target.closest('.fav'); if (!h) return;
+    e.stopPropagation(); e.preventDefault();
+    const k = keyOf(+h.closest('.it').dataset.i), F = favs();
+    if (F[k]) delete F[k]; else F[k] = 1;
+    save(); apply();
+  }, true);
+
+  input.addEventListener('input', apply);
+  input.addEventListener('keydown', e => { if (e.key === 'Escape') { input.value = ''; apply(); } });
+  favBtn.onclick = () => {
+    onlyFav = !onlyFav;
+    favBtn.setAttribute('aria-pressed', onlyFav);
+    favBtn.textContent = onlyFav ? '♥ ที่ชอบ' : '♡ ที่ชอบ';
+    apply();
+  };
+  Hooks.on('after:drawGrid', apply);
+  apply();
+})();
+</script>
+<script>
+/* 17-season.js — อีเวนต์ตามเทศกาล: ป้ายต้อนรับ ของตกแต่ง และของขวัญปีละครั้ง */
+(() => {
+  const EVENTS = [
+    { id: 'newyear',   from: '12-30', to: '01-03', icon: '🎆', name: 'ปีใหม่',    gift: 50, fx: '✨' },
+    { id: 'valentine', from: '02-10', to: '02-15', icon: '💝', name: 'วาเลนไทน์', gift: 30, fx: '💗' },
+    { id: 'songkran',  from: '04-10', to: '04-16', icon: '💦', name: 'สงกรานต์',  gift: 50, fx: '💧' },
+    { id: 'halloween', from: '10-25', to: '10-31', icon: '🎃', name: 'ฮาโลวีน',   gift: 40, fx: '🦇' },
+    { id: 'xmas',      from: '12-20', to: '12-26', icon: '🎄', name: 'คริสต์มาส', gift: 40, fx: '❄️' },
+  ];
+  const d = new Date(), p = n => String(n).padStart(2, '0'), md = `${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  const wraps = e => e.from > e.to;
+  const ev = EVENTS.find(e => wraps(e) ? md >= e.from || md <= e.to : md >= e.from && md <= e.to);
+  if (!ev) return;
+  const tag = `${ev.id}-${d.getFullYear() - (wraps(ev) && md <= ev.to ? 1 : 0)}`;
+  const got = (store.ev ||= {});
+
+  document.body.classList.add('ev-' + ev.id);
+  const bn = document.createElement('div');
+  bn.className = 'ev-banner'; bn.setAttribute('role', 'status');
+  const msg = document.createElement('span');
+  msg.textContent = `${ev.icon} เทศกาล${ev.name}มาแล้ว!`;
+  const btn = document.createElement('button'); btn.className = 'sm';
+  bn.append(msg, btn); document.body.prepend(bn);
+
+  if (got[tag]) { btn.textContent = 'ปิด'; btn.onclick = () => bn.remove(); }
+  else {
+    btn.textContent = `รับของขวัญ +${ev.gift} เหรียญ`;
+    btn.onclick = () => {
+      if (got[tag]) return;
+      got[tag] = Date.now(); coins += ev.gift; save();
+      try { drawOrder(); } catch {}          // drawOrder อัปเดตตัวเลขเหรียญบนจอ
+      if (typeof toast === 'function') toast(`ได้รับ ${ev.gift} เหรียญ ${ev.icon}`);
+      bn.remove();
+    };
+  }
+
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const fx = document.createElement('div');
+    fx.className = 'ev-fx'; fx.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 12; i++) {
+      const s = document.createElement('span');
+      s.textContent = ev.fx;
+      s.style.left = `${(i * 8.3 + Math.random() * 5) % 100}%`;
+      s.style.animationDuration = `${8 + Math.random() * 6}s`;
+      s.style.animationDelay = `${-Math.random() * 14}s`;
+      fx.appendChild(s);
+    }
+    document.body.appendChild(fx);
+  }
+  window.SEASON = ev;
+})();
+</script>
+<script>
+/* boot.js — โหลดหลังแพ็กทุกตัว: ติดตั้ง hook ชั้นนอกสุด แล้วรายงานสถานะ */
+(() => {
+  ['drawGrid', 'drawOrder', 'refresh'].forEach(n => {
+    const f = Hooks._grab(n); if (!f) return;
+    window[n] = function () {
+      Hooks.emit('before:' + n);
+      const r = f.apply(this, arguments);
+      Hooks.emit('after:' + n);
+      return r;
+    };
+  });
+
+  // ถ้ายังมี const wrapPost/wrapPre เดิมใน core.js มันจะบังตัวใหม่ใน hooks.js
+  const shadow = [];
+  if (wrapPost !== window.wrapPost) shadow.push('wrapPost');
+  if (wrapPre !== window.wrapPre) shadow.push('wrapPre');
+  if (wrapFn !== window.wrapFn) shadow.push('wrapFn');
+  if (shadow.length) console.warn('[boot] ยังมีตัวช่วยเดิมใน core.js ให้ลบออก:', shadow);
+
+  const miss = Hooks.missing();
+  if (miss.length) console.warn('[boot] แพ็กบางตัวหาฟังก์ชันไม่เจอ:', miss);
+  else console.info('[boot] ทุกแพ็กโหลดครบ ✓');
+})();
+</script>
+<script>
+/* ย้ายปุ่มเสียง/ย้อนกลับ/ทำซ้ำ ไปไว้มุมซ้ายของเวที */
+(()=>{const t=document.getElementById('tools');if(!t||document.getElementById('toolsL'))return;
+const L=document.createElement('div');L.id='toolsL';L.setAttribute('role','group');L.setAttribute('aria-label','เสียงและย้อนกลับ');
+['sfx','undo','redo'].forEach(i=>{const b=document.getElementById(i);if(b)L.appendChild(b)});
+t.insertAdjacentElement('afterend',L)})();
+</script>
 <script>
 (function(){
 const Q=s=>document.querySelector(s);

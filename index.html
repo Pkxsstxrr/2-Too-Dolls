@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>2 too dolls</title>
-<meta name="app-version" content="1.0.46">
+<meta name="app-version" content="1.0.50">
 <meta name="theme-color" content="#ff4fa3">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1144,9 +1144,9 @@ FOOT="M88.6 236 H96 Q97.6 239.5 97.2 243.5 Q96.6 247.6 92.4 248.6 Q89.6 248.8 87
  const ol=x=>`<path d="${x}" fill="none" stroke="${OL}" stroke-width="3.7"/>`,fl=(x,sh)=>`<path d="${x}" fill="${sk}" stroke="${sh?sk:'none'}" stroke-width="0"/>`;
  const HND=[
  '<path d="M63 180 Q60.5 184 60.6 188.5 Q60.8 192.4 63.4 194 Q64.6 194.6 65.4 193.4 Q66.4 194.4 67.6 193.4 Q68.8 193.8 69.6 192.4 Q71 190.6 70.8 187.6 Q73.2 187.8 73.6 185.6 Q73.6 183.6 71.4 183.4 Q71 180.6 68.4 179.6 Q65 178.8 63 180Z"',
- '<path d="M115.2 169.6 Q120.8 167.4 124.6 170.8 Q126.6 173.8 124.8 177.4 Q122.6 180.4 118.6 180.2 Q114.6 179.8 113.4 176.8 Q112.6 172.4 115.2 169.6Z"'
+ '<path d="M126.2 170.4 Q121 168.8 115.4 171 Q111 172.8 110.8 176 Q111 178.8 114 179.2 Q117.2 179.4 120.4 177.9 Q124.8 176.6 126.6 174.2 Q127.6 171.8 126.2 170.4Z"'
 ];
- const HDET=`<path d="M65.3 193 L65.5 189.6 M67.5 193 L67.7 189.9 M69.5 192 L69.3 189.4 M115.4 177.2 Q117.2 178.8 119.4 179 M114.4 174.6 Q115.8 176.4 118 176.8" stroke="${sd}" stroke-width=".9" stroke-linecap="round" fill="none"/>`;
+ const HDET=`<path d="M65.3 193 L65.5 189.6 M67.5 193 L67.7 189.9 M69.5 192 L69.3 189.4 M113.6 174.8 Q116.6 175.6 119.8 174.6 M113 177.2 Q115.8 178 118.8 177.2" stroke="${sd}" stroke-width=".9" stroke-linecap="round" fill="none"/>`;
  const tint=(x,y,rx,ry)=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${sd}" fill-opacity=".22" stroke="none"/>`;
  /* ผิวทั้งตัววาดเป็นก้อนเดียว: เส้นขอบก่อน แล้วลงสีทับ ข้อต่อจะเชื่อมกันไม่มีรอยตัด */
  const AT=armTubes(ARMS,sx,sy,f);
@@ -5354,10 +5354,11 @@ M.reg('runway','รันเวย์',function on(){
   const grid = document.getElementById('grid'); if (!grid) return;
   const bar = document.createElement('div');
   bar.className = 'finder';
-  bar.innerHTML = '<input type="search" placeholder="ค้นหาไอเทม…" aria-label="ค้นหาไอเทม" enterkeyhint="search">'
-    + '<button class="sm" type="button" aria-pressed="false">♡ ที่ชอบ</button>';
+  bar.innerHTML = '<input type="search" placeholder="ค้นหาไอเทม…" aria-label="ค้นหาไอเทม" enterkeyhint="search" hidden>'
+    + '<button class="sm srch-btn" type="button" aria-label="ค้นหาไอเทม" aria-expanded="false">🔍</button>'
+    + '<button class="sm fav-btn" type="button" aria-label="ที่ชอบ" aria-pressed="false">♡</button>';
   grid.before(bar);
-  const input = bar.querySelector('input'), favBtn = bar.querySelector('button');
+  const input = bar.querySelector('input'), favBtn = bar.querySelector('.fav-btn'), srchBtn = bar.querySelector('.srch-btn');
   let onlyFav = false;
 
   const favs = () => (store.fav ||= {});
@@ -5386,12 +5387,19 @@ M.reg('runway','รันเวย์',function on(){
     save(); apply();
   }, true);
 
+  /* ช่องค้นหาซ่อนไว้ก่อน กัน Apple Pencil (Scribble) เขียนลงช่องโดยไม่ตั้งใจ — กด 🔍 เมื่อต้องการค้นหา */
+  srchBtn.onclick = () => {
+    const open = input.hidden;
+    input.hidden = !open;
+    srchBtn.setAttribute('aria-expanded', open);
+    if (open) input.focus(); else { input.value = ''; apply(); }
+  };
   input.addEventListener('input', apply);
   input.addEventListener('keydown', e => { if (e.key === 'Escape') { input.value = ''; apply(); } });
   favBtn.onclick = () => {
     onlyFav = !onlyFav;
     favBtn.setAttribute('aria-pressed', onlyFav);
-    favBtn.textContent = onlyFav ? '♥ ที่ชอบ' : '♡ ที่ชอบ';
+    favBtn.textContent = onlyFav ? '♥' : '♡';
     apply();
   };
   Hooks.on('after:drawGrid', apply);
@@ -5508,6 +5516,57 @@ function close(){grp.forEach(x=>{x.c.setAttribute('aria-expanded','false');x.g.h
 /* ปุ่มที่เหลือในแถว (ถ้ามีแพ็กอื่นเพิ่มมาทีหลัง) ย้ายไปไว้ท้ายหมวดสุดท้าย */
 [...row.children].forEach(el=>{if(el.tagName==='BUTTON'&&!el.classList.contains('cat'))grp[grp.length-1].g.appendChild(el)});
 row.classList.add('grouped');row.appendChild(cats);row.appendChild(panel);
+})();
+</script>
+<script>
+/* 18-pickbar.js — แถวเดียว: [ชุดทั้งหมด ▾] [สไตล์ ▾] [🔍] [♡]
+   ช่องเลือกสั่งกดปุ่มแท็บ/สไตล์เดิม (ซ่อนไว้ในหน้า) จึงไม่กระทบระบบเดิม */
+(() => {
+  const tabs = document.getElementById('tabs'), sf = document.getElementById('sfilter'), fin = document.querySelector('.finder');
+  if (!tabs || !sf) return;
+  const css = document.createElement('style');
+  css.textContent = '#tabs,#sfilter{display:none!important}'
+    + '.pickwrap{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}'
+    + '.pk{position:relative;flex:1 1 0;min-width:0;height:48px;display:flex;align-items:center;padding:0 24px 0 11px;border:2px solid #f3c6da;border-radius:14px;background:#fff;overflow:hidden}'
+    + '.pk .cap{display:flex;flex-direction:column;line-height:1.2;min-width:0;pointer-events:none}'
+    + '.pk b{font-size:13px;color:#3b1030;white-space:nowrap}'
+    + '.pk i{font-style:normal;font-size:11px;color:#8a4f7a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.pk::after{content:"▾";position:absolute;right:9px;top:50%;transform:translateY(-50%);color:#ff4fa3;pointer-events:none}'
+    + '.pk select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;border:0}'
+    + '.pk:focus-within{border-color:#ff4fa3;box-shadow:0 0 0 3px #ff4fa333}'
+    + '.pickwrap .finder{display:contents}'
+    + '.pickwrap .finder .sm{height:48px;min-width:48px;padding:0 10px;font-size:18px}'
+    + '.pickwrap .finder input{order:9;flex:1 0 100%;margin:0}';
+  document.head.appendChild(css);
+  const wrap = document.createElement('div');
+  wrap.className = 'pickwrap';
+  wrap.innerHTML = '<label class="pk"><span class="cap"><b>👗 ชุดทั้งหมด</b><i id="catCur"></i></span><select id="catSel" aria-label="เลือกชุด"></select></label>'
+    + '<label class="pk"><span class="cap"><b>✨ สไตล์</b><i id="styleCur"></i></span><select id="styleSel" aria-label="เลือกสไตล์"></select></label>';
+  tabs.before(wrap);
+  if (fin) wrap.appendChild(fin);
+  const cat = wrap.querySelector('#catSel'), sty = wrap.querySelector('#styleSel');
+  const mirror = (sel, cur, box, on) => {
+    const bs = [...box.querySelectorAll('button')], sig = bs.map(b => b.textContent.trim()).join('|');
+    if (sel.dataset.sig !== sig) {
+      sel.replaceChildren(...bs.map((b, i) => { const o = document.createElement('option'); o.value = i; o.textContent = b.textContent.trim(); return o; }));
+      sel.dataset.sig = sig;
+    }
+    const a = bs.findIndex(b => b.getAttribute(on) === 'true');
+    if (a >= 0) sel.value = a;
+    cur.textContent = sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : '';
+  };
+  const sync = () => {
+    mirror(cat, wrap.querySelector('#catCur'), tabs, 'aria-selected');
+    mirror(sty, wrap.querySelector('#styleCur'), sf, 'aria-pressed');
+  };
+  const press = (sel, box) => () => { const b = box.querySelectorAll('button')[+sel.value]; if (b) b.click(); };
+  cat.onchange = press(cat, tabs);
+  sty.onchange = press(sty, sf);
+  const mo = new MutationObserver(sync);
+  mo.observe(tabs, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-selected'] });
+  mo.observe(sf, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-pressed'] });
+  if (window.Hooks && Hooks.on) Hooks.on('after:drawGrid', sync);
+  sync();
 })();
 </script>
 </body>
